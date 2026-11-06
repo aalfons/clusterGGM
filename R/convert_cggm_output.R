@@ -1,41 +1,40 @@
-.convert_cggm_output <- function(cggm_output)
-{
-    # Number of results to process
-    n_results = length(cggm_output$cluster_counts)
+.convert_cggm_output <- function(object) {
 
-    # Get the sum of the counts before the ith count
-    cumulative_counts = rep(0, n_results)
-    if (n_results > 1) {
-        for (i in 2:n_results) {
-            cumulative_counts[i] = cumulative_counts[i - 1] +
-                cggm_output$cluster_counts[i - 1]
-        }
+  # Number of results to process
+  n_results = length(object$cluster_counts)
+
+  # Get the sum of the counts before the ith count
+  cumulative_counts = rep(0, n_results)
+  if (n_results > 1) {
+    for (i in 2:n_results) {
+      cumulative_counts[i] = cumulative_counts[i - 1] +
+        object$cluster_counts[i - 1]
     }
+  }
 
-    # List for the processed results
-    result = list()
+  # List containing the parts of each solution
+  estimate <- vector("list", length = n_results)
 
-    # Lists of the parts of the solutions
-    result_R = list()
-    result_A = list()
-    result_clusters = list()
+  for (i in 1:n_results) {
+    # Cluster (cumulative) counts for the ith result
+    c_i = object$cluster_counts[i]
+    cc_i = cumulative_counts[i]
 
-    for (i in 1:n_results) {
-        # Cluster (cumulative) counts for the ith result
-        c_i = cggm_output$cluster_counts[i]
-        cc_i = cumulative_counts[i]
+    # Add list with the two relevant components of the current solution
+    estimate[[i]] <- list(
+      A = object$A[1:c_i, i],
+      R = object$R[1:c_i, (cc_i + 1):(cc_i + c_i)]
+    )
+  }
 
-        # Append results
-        result_A[[i]] = cggm_output$A[1:c_i, i]
-        result_R[[i]] = cggm_output$R[1:c_i, (cc_i + 1):(cc_i + c_i)]
-    }
+  # Return converted output
+  list(
+    lambdas = object$lambdas,
+    estimate = estimate,
+    clusters = t(object$clusters),
+    cluster_counts = object$cluster_counts,
+    losses = object$losses,
+    loss_progression = object$loss_progression
+  )
 
-    result$losses = cggm_output$losses
-    result$lambdas = cggm_output$lambdas
-    result$cluster_counts = cggm_output$cluster_counts
-    result$R = result_R
-    result$A = result_A
-    result$clusters = t(cggm_output$clusters)
-
-    return(result)
 }

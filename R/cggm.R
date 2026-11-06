@@ -58,14 +58,14 @@
 #' optimization. Slows down the algorithm significantly. Defaults to 0.
 #'
 #' @return An object of class \code{"CGGM"} with the following components:
-#' \item{fit}{A list with components \code{A} and \code{R}, which are in turn
-#' lists of matrices. Each pair of matrices with the same index parametrize the
-#' estimated matrix without the refitting step for the corresponding value of
-#' the aggregation parameter \code{lambda_cpath}. It is not recommended to use
-#' these directly, instead use the accessor functions
-#' \code{\link{get_precision}()} and \code{\link{get_covariance}()}.}
-#' \item{refit}{Same as \code{fit}, but for the solutions with the refitting
-#' step (only returned if requested).}
+#' \item{estimate}{A list in which each component parametrizes the estimated
+#' matrix without the refitting step for the corresponding value of the
+#' aggregation parameter \code{lambda_cpath}. Each component is in turn a
+#' list containing the matrices \code{A} and \code{R} of this parametrization.
+#' It is not recommended to use these directly, instead use the accessor
+#' functions \code{\link{get_precision}()} and \code{\link{get_covariance}()}.}
+#' \item{estimate_refit}{Same as \code{estimate}, but for the solutions with
+#' the refitting step (only returned if requested).}
 #' \item{clusters}{An integer matrix in which each row contains the cluster
 #' assignment of each variable for the corresponding value of the aggregation
 #' parameter \code{lambda_cpath}. Use the accessor function
@@ -96,7 +96,7 @@
 #' \code{cggm_cov()}. The accessor functions use this to determine whether the
 #' estimate has to be inverted.}
 #' \item{inputs}{A list of the inputs of the function, used internally. It
-#' consists of eight components:
+#' consists of the following components:
 #' \itemize{
 #' \item{\code{S}} (the matrix that was supplied to the estimator)
 #' \item{\code{W_cpath}} (the weight matrix for the clusterpath penalty)
@@ -107,6 +107,8 @@
 #' \item{\code{eps_lasso}} (parameter used for the quadratic approximation of
 #' the lasso penalty)
 #' \item{\code{W_lasso}} (the weight matrix for the lasso penalty)
+#' \item{\code{refit}} (whether to refit the Gaussian graphical model with
+#' the obtained aggregation and sparsity structure)
 #' }}
 #'
 #' @note The function interface and output structure are still experimental and
@@ -121,7 +123,7 @@
 #'
 #' @seealso
 #' \code{\link{clusterpath_weights}()}, \code{\link{lasso_weights}()},
-#' \code{\link{cggm_refit}()}, \code{\link{cggm_cv}()}
+#' \code{\link{cggm_cv}()}
 #'
 #' @example inst/doc/examples/example-cggm.R
 #'
@@ -130,125 +132,126 @@ cggm <- function(S, W_cpath, lambda_cpath, W_lasso = NULL, lambda_lasso = 0,
                  eps_lasso = 5e-3, gss_tol = 5e-3, conv_tol = 1e-7,
                  fusion_threshold = NULL, tau = 1e-3, max_iter = 5000,
                  expand = FALSE, max_difference = 0.01, refit = TRUE,
-                 verbose = 0)
-{
-    if (length(lambda_cpath) < 1) {
-        stop("lambda_cpath must contain at least one value")
+                 verbose = 0) {
+
+  # initializations
+  refit <- isTRUE(refit)
+  if (length(lambda_cpath) < 1) {
+    stop("lambda_cpath must contain at least one value")
+  }
+
+  # Check if W_lasso is NULL
+  if (is.null(W_lasso)) {
+    W_lasso = matrix(0, nrow = nrow(S), ncol = ncol(S))
+
+    # Failsafe for if W_lasso is a zero matrix, prevents a lot of useless
+    # computations
+    lambda_lasso = 0
+  }
+
+  # Compute the CGGM result
+  result = .cggm_wrapper(
+    S = S, W_cpath = W_cpath, W_lasso = W_lasso,
+    lambda_cpath = lambda_cpath, lambda_lasso = lambda_lasso,
+    eps_lasso = eps_lasso, gss_tol = gss_tol, conv_tol = conv_tol,
+    fusion_threshold = fusion_threshold, tau = tau, max_iter = max_iter,
+    store_all_res = TRUE, verbose = verbose
+  )
+
+  # If requested, expand the solution path
+  if (expand) {
+
+    # Begin with computing the minimum number of clusters attainable given
+    # the weight matrix. The first step is to find a value for lambda for
+    # which this number is attained.
+    target = min_clusters(W_cpath)
+
+    # While the target number of clusters has not been found, continue adding
+    # more solutions for larger values of lambda
+    while (min(result$cluster_counts) != target && max(result$lambdas) < 1e12) {
+      # Get the maximum value of lambda
+      max_lambda = max(result$lambdas)
+      if (max_lambda == 0) max_lambda = 1
+
+      # Increase maximum lambda to factor_max times the previous largest value
+      # and do this in steps of at most factor_step times the previous value
+      # for lambda
+      factor_max = 1.5
+      factor_step = 1.05
+      n_steps = ceiling(log(factor_max) / log(factor_step))
+      factor_step_mod = exp(log(factor_max) / n_steps)
+
+      # Set an additional sequence of values
+      lambdas = max_lambda * factor_step_mod^seq(n_steps)
+
+      # Compute additional results
+      result = .cggm_expand(cggm_output = result, lambda_cpath = lambdas,
+                            verbose = 0)
     }
 
-    # Check if W_lasso is NULL
-    if (is.null(W_lasso)) {
-        W_lasso = matrix(0, nrow = nrow(S), ncol = ncol(S))
+    # Now increase the granularity of lambda. To do so, compute the difference
+    # between the consecutive solutions for Theta to determine where additional
+    # values for lambda are required.
+    diff_norms = .consecutive_differences(result)
 
-        # Failsafe for if W_lasso is a zero matrix, prevents a lot of useless
-        # computations
-        lambda_lasso = 0
-    }
+    # Repeat adding solutions until none of the differences exceed the maximum
+    # allowed difference.
+    while (any(diff_norms > max_difference)) {
+      # Find the differences that exceed the maximum
+      indices = which(diff_norms > max_difference)
 
-    # Compute the CGGM result
-    result = .cggm_wrapper(
-        S = S, W_cpath = W_cpath, W_lasso = W_lasso,
-        lambda_cpath = lambda_cpath, lambda_lasso = lambda_lasso,
-        eps_lasso = eps_lasso, gss_tol = gss_tol, conv_tol = conv_tol,
-        fusion_threshold = fusion_threshold, tau = tau, max_iter = max_iter,
-        store_all_res = TRUE, verbose = verbose
-    )
+      # Select lambdas to fill in the gaps. The number of inserted lambdas
+      # depends linearly on the magnitude of the difference between two
+      # consecutive solutions.
+      lambdas = c()
 
-    # If requested, expand the solution path
-    if (expand) {
+      for (i in indices) {
+        # Get minimum and maximum value of lambda
+        min_lambda = result$lambdas[i]
+        max_lambda = result$lambdas[i + 1]
 
-      # Begin with computing the minimum number of clusters attainable given
-      # the weight matrix. The first step is to find a value for lambda for
-      # which this number is attained.
-      target = min_clusters(W_cpath)
-
-      # While the target number of clusters has not been found, continue adding
-      # more solutions for larger values of lambda
-      while (min(result$cluster_counts) != target && max(result$lambdas) < 1e12) {
-        # Get the maximum value of lambda
-        max_lambda = max(result$lambdas)
-        if (max_lambda == 0) max_lambda = 1
-
-        # Increase maximum lambda to factor_max times the previous largest value
-        # and do this in steps of at most factor_step times the previous value
-        # for lambda
-        factor_max = 1.5
-        factor_step = 1.05
-        n_steps = ceiling(log(factor_max) / log(factor_step))
-        factor_step_mod = exp(log(factor_max) / n_steps)
-
-        # Set an additional sequence of values
-        lambdas = max_lambda * factor_step_mod^seq(n_steps)
-
-        # Compute additional results
-        result = .cggm_expand(cggm_output = result, lambda_cpath = lambdas,
-                              verbose = 0)
-      }
-
-      # Now increase the granularity of lambda. To do so, compute the difference
-      # between the consecutive solutions for Theta to determine where additional
-      # values for lambda are required.
-      diff_norms = .consecutive_differences(result)
-
-      # Repeat adding solutions until none of the differences exceed the maximum
-      # allowed difference.
-      while (any(diff_norms > max_difference)) {
-        # Find the differences that exceed the maximum
-        indices = which(diff_norms > max_difference)
-
-        # Select lambdas to fill in the gaps. The number of inserted lambdas
-        # depends linearly on the magnitude of the difference between two
-        # consecutive solutions.
-        lambdas = c()
-
-        for (i in indices) {
-          # Get minimum and maximum value of lambda
-          min_lambda = result$lambdas[i]
-          max_lambda = result$lambdas[i + 1]
-
-          # Check if the gap between the lambdas is sufficiently large
-          if (min_lambda > 0) {
-            if (max_lambda / min_lambda - 1 < 0.01) next
-          } else {
-            if (max_lambda < 1e-3) next
-          }
-
-          # Get the number of lambdas that should be inserted
-          n_lambdas = floor(diff_norms[i] / max_difference)
-
-          # Get a sequence that includes the minimum and maximum, and trim
-          # those
-          lambdas_insert =
-            seq(min_lambda, max_lambda, length.out = n_lambdas + 2)
-          lambdas = c(lambdas, lambdas_insert[-c(1, n_lambdas + 2)])
+        # Check if the gap between the lambdas is sufficiently large
+        if (min_lambda > 0) {
+          if (max_lambda / min_lambda - 1 < 0.01) next
+        } else {
+          if (max_lambda < 1e-3) next
         }
 
-        # If there are no new values for lambda, terminate the while loop
-        if (length(lambdas) < 1) break
+        # Get the number of lambdas that should be inserted
+        n_lambdas = floor(diff_norms[i] / max_difference)
 
-        # Compute additional results
-        result = .cggm_expand(cggm_output = result, lambda_cpath = lambdas,
-                              verbose = 0)
-
-        # Recompute the differences between the consecutive solutions
-        diff_norms = .consecutive_differences(result)
+        # Get a sequence that includes the minimum and maximum, and trim
+        # those
+        lambdas_insert =
+          seq(min_lambda, max_lambda, length.out = n_lambdas + 2)
+        lambdas = c(lambdas, lambdas_insert[-c(1, n_lambdas + 2)])
       }
 
+      # If there are no new values for lambda, terminate the while loop
+      if (length(lambdas) < 1) break
+
+      # Compute additional results
+      result = .cggm_expand(cggm_output = result, lambda_cpath = lambdas,
+                            verbose = 0)
+
+      # Recompute the differences between the consecutive solutions
+      diff_norms = .consecutive_differences(result)
     }
 
-    # Rename the columns of the cluster ID matrix
-    colnames(result$clusters) = colnames(S)
+  }
 
-    # Restructure output and, if requested, refit the Gaussian graphical model
-    # for a given aggregation and sparsity structure
-    result$fit <- list(R = result$R, A = result$A)
-    result$R <- result$A <- NULL
-    if (refit) result$refit <- .cggm_refit(result, verbose = verbose)
+  # Rename the columns of the cluster ID matrix
+  colnames(result$clusters) = colnames(S)
 
-    # Set the class
-    class(result) = "CGGM"
+  # If requested, refit the Gaussian graphical model for a given aggregation
+  # and sparsity structure
+  if (refit) result$estimate_refit <- .cggm_refit(result, verbose = verbose)
+  result$inputs$refit <- refit
 
-    return(result)
+  # Set the class
+  class(result) = "CGGM"
+
+  return(result)
 }
 
 
@@ -257,13 +260,13 @@ cggm <- function(S, W_cpath, lambda_cpath, W_lasso = NULL, lambda_lasso = 0,
 #' @export
 cggm_cov <- function(S_inv, ...)
 {
-    result = cggm(S = S_inv, ...)
+  result = cggm(S = S_inv, ...)
 
-    # The estimate of the inverse of the sample precision matrix is an
-    # estimate of the covariance matrix
-    result$matrix = "covariance"
+  # The estimate of the inverse of the sample precision matrix is an
+  # estimate of the covariance matrix
+  result$matrix = "covariance"
 
-    return(result)
+  return(result)
 }
 
 
@@ -281,9 +284,7 @@ cggm_cov <- function(S_inv, ...)
   start_scale = mean(diag(.initial_Theta(cggm_output$inputs$S)))
 
   # Prepare result
-  refit_result = list()
-  refit_result$R = vector("list", n)
-  refit_result$A = vector("list", n)
+  refit_result = vector("list", n)
 
   # Structure of the solution that was refitted most recently
   prev_u = NULL
@@ -291,8 +292,8 @@ cggm_cov <- function(S_inv, ...)
 
   for (i in 1:n) {
     # Prepare input
-    R = as.matrix(cggm_output$fit$R[[i]])
-    A = cggm_output$fit$A[[i]]
+    R = as.matrix(cggm_output$estimate[[i]]$R)
+    A = cggm_output$estimate[[i]]$A
     u = cggm_output$clusters[i, ]
 
     # Elements of R that the sparsity penalty shrunk to zero
@@ -304,8 +305,7 @@ cggm_cov <- function(S_inv, ...)
 
     # An unchanged structure yields the same refitted solution
     if (identical(u, prev_u) && identical(mask, prev_mask)) {
-      refit_result$R[[i]] = refit_result$R[[i - 1]]
-      refit_result$A[[i]] = refit_result$A[[i - 1]]
+      refit_result[[i]] = refit_result[[i - 1]]
       next
     }
 
@@ -342,8 +342,7 @@ cggm_cov <- function(S_inv, ...)
     result = .convert_cggm_output(result)
 
     # Add to the main result
-    refit_result$R[[i]] = result$R[[1]]
-    refit_result$A[[i]] = result$A[[1]]
+    refit_result[[i]] = result$estimate[[1]]
 
     prev_u = u
     prev_mask = mask

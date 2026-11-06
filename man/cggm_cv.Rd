@@ -63,9 +63,9 @@ applied. Defaults to \code{TRUE}. At least one of \code{fit} and \code{refit}
 should be \code{TRUE}.}
 
 \item{refit}{Logical, indicating whether the cross-validation procedure
-should also consider the refitted result from \code{\link{cggm}()}. See also
-\code{\link{cggm_refit}()}. Defaults to \code{TRUE}. At least one of
-\code{fit} and \code{refit} should be \code{TRUE}.}
+should also consider the refitted result from \code{\link{cggm}()}.
+Defaults to \code{TRUE}. At least one of \code{fit} and \code{refit} should
+be \code{TRUE}.}
 
 \item{lasso_unit_weights}{Logical, indicating whether the weights in the
 sparsity penalty should be all one or decreasing in the magnitude of the
@@ -79,8 +79,7 @@ cross validation. Defaults to \code{0}.}
 smaller, uses the maximum available number of physical cores. Defaults to
 \code{1} (sequential).}
 
-\item{...}{Additional arguments to be passed down to \code{\link{cggm}()}
-and \code{\link{cggm_refit}()}.}
+\item{\dots}{Additional arguments to be passed down to \code{\link{cggm}()}.}
 }
 \value{
 An object of class \code{"CGGM_CV"} with the following components:
@@ -98,9 +97,7 @@ parameters and the corresponding cross-validation scores)
 parameters)
 }}
 \item{refit}{A list with cross-validation results for CGGM including the
-refitting step. It contains the same four components as above, except that
-\code{final} is an object of class \code{"CGGM_refit"} (see
-\code{\link{cggm_refit}()}).}
+refitting step. It contains the same four components as above.}
 \item{raw_cv_results}{A list of raw cross-validation results before
 restructuring.}
 \item{best}{A character string indicating whether the optimal model fit
@@ -180,7 +177,7 @@ Statistics}. doi:10.1080/10618600.2026.2653764.
 }
 \seealso{
 \code{\link{clusterpath_weights}()}, \code{\link{lasso_weights}()},
-\code{\link{cggm}()}, \code{\link{cggm_cov}()}, \code{\link{cggm_refit}()}
+\code{\link{cggm}()}, \code{\link{cggm_cov}()}
 }
 \author{
 Daniel J.W. Touw, modifications by Andreas Alfons

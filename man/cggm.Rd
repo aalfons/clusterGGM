@@ -90,14 +90,14 @@ of the sample covariance matrix.}
 }
 \value{
 An object of class \code{"CGGM"} with the following components:
-\item{fit}{A list with components \code{A} and \code{R}, which are in turn
-lists of matrices. Each pair of matrices with the same index parametrize the
-estimated matrix without the refitting step for the corresponding value of
-the aggregation parameter \code{lambda_cpath}. It is not recommended to use
-these directly, instead use the accessor functions
-\code{\link{get_precision}()} and \code{\link{get_covariance}()}.}
-\item{refit}{Same as \code{fit}, but for the solutions with the refitting
-step (only returned if requested).}
+\item{estimate}{A list in which each component parametrizes the estimated
+matrix without the refitting step for the corresponding value of the
+aggregation parameter \code{lambda_cpath}. Each component is in turn a
+list containing the matrices \code{A} and \code{R} of this parametrization.
+It is not recommended to use these directly, instead use the accessor
+functions \code{\link{get_precision}()} and \code{\link{get_covariance}()}.}
+\item{estimate_refit}{Same as \code{estimate}, but for the solutions with
+the refitting step (only returned if requested).}
 \item{clusters}{An integer matrix in which each row contains the cluster
 assignment of each variable for the corresponding value of the aggregation
 parameter \code{lambda_cpath}. Use the accessor function
@@ -128,7 +128,7 @@ of clusters.}
 \code{cggm_cov()}. The accessor functions use this to determine whether the
 estimate has to be inverted.}
 \item{inputs}{A list of the inputs of the function, used internally. It
-consists of eight components:
+consists of the following components:
 \itemize{
 \item{\code{S}} (the matrix that was supplied to the estimator)
 \item{\code{W_cpath}} (the weight matrix for the clusterpath penalty)
@@ -139,6 +139,8 @@ consists of eight components:
 \item{\code{eps_lasso}} (parameter used for the quadratic approximation of
 the lasso penalty)
 \item{\code{W_lasso}} (the weight matrix for the lasso penalty)
+\item{\code{refit}} (whether to refit the Gaussian graphical model with
+the obtained aggregation and sparsity structure)
 }}
 }
 \description{
@@ -256,7 +258,7 @@ Statistics}. doi:10.1080/10618600.2026.2653764.
 }
 \seealso{
 \code{\link{clusterpath_weights}()}, \code{\link{lasso_weights}()},
-\code{\link{cggm_refit}()}, \code{\link{cggm_cv}()}
+\code{\link{cggm_cv}()}
 }
 \author{
 Daniel J.W. Touw, modifications by Andreas Alfons

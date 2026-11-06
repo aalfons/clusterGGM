@@ -24,6 +24,7 @@
 # the object is restructured in function cggm(), where the object still stores
 # the matrices directly in components 'R' and 'A', as returned by C++.
 .get_Theta <- function(object, index) {
-  .compute_Theta(as.matrix(object$R[[index]]), object$A[[index]],
+  .compute_Theta(as.matrix(object$estimate[[index]]$R),
+                 object$estimate[[index]]$A,
                  object$clusters[index, ] - 1)
 }

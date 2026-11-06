@@ -3,30 +3,32 @@
 # the precision matrix for cggm() and the covariance matrix for cggm_cov(). Not
 # an S3 method, so that it can also be applied to a result before its class has
 # been set
-.get_estimate <- function(object, index, which) {
-  estimate <- NULL
+.get_estimate <- function(object, index, refit) {
 
-  if (!is.null(index)) {
+  if (is.null(index)) {
+    estimate <- NULL
+  } else {
     # Throw a warning if the solution index is not valid
     if (index <= 0 || index > object$n) {
       warning("not a valid index")
     }
     # Extract the requested solution
-    fit <- object[[which]]
+    which <- if (refit) "estimate_refit" else "estimate"
+    estimate_list <- object[[which]]
 
     # Throw a warning if refitted solution is requested but doesn't exist
-    if (is.null(fit)) {
+    if (is.null(estimate_list)) {
       warning("object doesn't contain a refitted solution")
     } else {
       # Convert R to matrix
-      R <- as.matrix(fit$R[[index]])
+      R <- as.matrix(estimate_list[[index]]$R)
       # If a nonzero sparsity penalty parameter was used, detect sparsity
       if (object$inputs$lambda_lasso > 0) {
         R[abs(R) < object$inputs$eps_lasso] = 0
       }
       # Put together matrix
       estimate <- .compute_Theta(
-        R, fit$A[[index]], object$clusters[index, ] - 1
+        R, estimate_list[[index]]$A, object$clusters[index, ] - 1
       )
       # Row and column names
       rownames(estimate) <- rownames(object$inputs$S)
@@ -35,13 +37,14 @@
   }
 
   return(estimate)
+
 }
 
 
 # Extract the requested matrix, inverting the estimate if the other matrix was
 # estimated
-.get_target <- function(object, index, which, target) {
-  estimate <- .get_estimate(object, index, which)
+.get_target <- function(object, index, refit, target) {
+  estimate <- .get_estimate(object, index, refit)
   if (is.null(estimate) || identical(object$matrix, target)) {
     return(estimate)
   } else return(solve(estimate))
@@ -80,14 +83,12 @@
 #' matrix.
 #' @param index  an integer specifying the step along the clusterpath for which
 #' to extract the precision or covariance matrix.
-#' @param which  a character string specifying for which solution to extract
-#' the precision or covariance matrix.  Possible values are \code{"refit"} for
-#' the solution including the refitting step or \code{"fit"} for the solution
-#' without without the refitting step (see \code{\link{cggm}()}).  If
-#' \code{NULL} (the default), the \code{"CGGM"} method returns the refitted
-#' solution if it exists and the solution without the refitting step otherwise,
-#' whereas the \code{"CGGM_CV"} method returns the solution with the better
-#' cross-validation score.
+#' @param refit  a logical indicating whether to extract the solution with
+#' (\code{TRUE}) or without (\code{FALSE}) the refitting step (see
+#' \code{\link{cggm}()}). If \code{NULL} (the default), the \code{"CGGM"}
+#' method returns the refitted solution if it exists and the solution without
+#' the refitting step otherwise, whereas the \code{"CGGM_CV"} method returns
+#' the solution with the better cross-validation score.
 #' @param \dots  additional arguments are currently ignored.
 #'
 #' @return
@@ -121,12 +122,12 @@ get_precision <- function(object, ...) UseMethod("get_precision")
 #' @rdname get_precision
 #' @method get_precision CGGM
 #' @export
-get_precision.CGGM <- function(object, index, which = NULL, ...) {
-  if (is.null(which)) {
+get_precision.CGGM <- function(object, index, refit = NULL, ...) {
+  if (is.null(refit)) {
     # if the refitted solution exists, it is returned by default
-    which <- if ("refit" %in% names(object)) "refit" else "fit"
-  } else which <- match.arg(which, choices = c("fit", "refit"))
-  return(.get_target(object, index, which, target = "precision"))
+    refit <- object$inputs$refit
+  } else refit <- isTRUE(refit)
+  .get_target(object, index, refit, target = "precision")
 }
 
 
@@ -153,12 +154,12 @@ get_covariance <- function(object, ...) UseMethod("get_covariance")
 #' @rdname get_precision
 #' @method get_covariance CGGM
 #' @export
-get_covariance.CGGM <- function(object, index, which = NULL, ...) {
-  if (is.null(which)) {
+get_covariance.CGGM <- function(object, index, refit = NULL, ...) {
+  if (is.null(refit)) {
     # if the refitted solution exists, it is returned by default
-    which <- if ("refit" %in% names(object)) "refit" else "fit"
-  } else which <- match.arg(which, choices = c("fit", "refit"))
-  return(.get_target(object, index, which, target = "covariance"))
+    refit <- object$inputs$refit
+  } else refit <- isTRUE(refit)
+  .get_target(object, index, refit, target = "covariance")
 }
 
 
@@ -208,8 +209,7 @@ get_covariance.CGGM_CV <- function(object, which = NULL, ...)
 #' Statistics}. doi:10.1080/10618600.2026.2653764.
 #'
 #' @seealso
-#' \code{\link{cggm}()}, \code{\link{cggm_cov}()}, \code{\link{cggm_refit}()},
-#' \code{\link{cggm_cv}()}
+#' \code{\link{cggm}()}, \code{\link{cggm_cov}()}, \code{\link{cggm_cv}()}
 #'
 #' \code{\link{get_precision}()}, \code{\link{get_covariance}()}
 #'

@@ -11,13 +11,13 @@
 \usage{
 get_precision(object, ...)
 
-\method{get_precision}{CGGM}(object, index, which = NULL, ...)
+\method{get_precision}{CGGM}(object, index, refit = NULL, ...)
 
 \method{get_precision}{CGGM_CV}(object, which = NULL, ...)
 
 get_covariance(object, ...)
 
-\method{get_covariance}{CGGM}(object, index, which = NULL, ...)
+\method{get_covariance}{CGGM}(object, index, refit = NULL, ...)
 
 \method{get_covariance}{CGGM_CV}(object, which = NULL, ...)
 }
@@ -30,14 +30,12 @@ matrix.}
 \item{index}{an integer specifying the step along the clusterpath for which
 to extract the precision or covariance matrix.}
 
-\item{which}{a character string specifying for which solution to extract
-the precision or covariance matrix.  Possible values are \code{"refit"} for
-the solution including the refitting step or \code{"fit"} for the solution
-without without the refitting step (see \code{\link{cggm}()}).  If
-\code{NULL} (the default), the \code{"CGGM"} method returns the refitted
-solution if it exists and the solution without the refitting step otherwise,
-whereas the \code{"CGGM_CV"} method returns the solution with the better
-cross-validation score.}
+\item{refit}{a logical indicating whether to extract the solution with
+(\code{TRUE}) or without (\code{FALSE}) the refitting step (see
+\code{\link{cggm}()}). If \code{NULL} (the default), the \code{"CGGM"}
+method returns the refitted solution if it exists and the solution without
+the refitting step otherwise, whereas the \code{"CGGM_CV"} method returns
+the solution with the better cross-validation score.}
 }
 \value{
 The estimated precision matrix for \code{get_precision()} or the estimated

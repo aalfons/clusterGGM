@@ -19,8 +19,7 @@
 #'
 #' @author Andreas Alfons
 #'
-#' @seealso \code{\link{cggm}()}, \code{\link{cggm_refit}()},
-#' \code{\link{cggm_cv}()},
+#' @seealso \code{\link{cggm}()}, \code{\link{cggm_cv}()},
 #'
 #' \code{\link{taglasso}()}, \code{\link{cv_taglasso}()}
 #'

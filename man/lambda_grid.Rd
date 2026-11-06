@@ -37,8 +37,7 @@ lambda_grid(c(1, 0), factor = 0.5)
 
 }
 \seealso{
-\code{\link{cggm}()}, \code{\link{cggm_refit}()},
-\code{\link{cggm_cv}()},
+\code{\link{cggm}()}, \code{\link{cggm_cv}()},
 
 \code{\link{taglasso}()}, \code{\link{cv_taglasso}()}
 }
