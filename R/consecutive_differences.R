@@ -22,9 +22,9 @@
 
 # Barebones function to extract solution as a matrix. This is called before
 # the object is restructured in function cggm(), where the object still stores
-# the matrices directly in components 'R' and 'A', as returned by C++.
+# the matrices directly in components 'R' and 'D', as returned by C++.
 .get_Theta <- function(object, index) {
   .compute_Theta(as.matrix(object$estimate[[index]]$R),
-                 object$estimate[[index]]$A,
+                 object$estimate[[index]]$D,
                  object$clusters[index, ] - 1)
 }

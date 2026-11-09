@@ -8,15 +8,15 @@
 
 struct CGGMResult {
     arma::mat R;
-    arma::vec A;
+    arma::vec D;
     arma::ivec u;
     double lambda;
     double loss;
     int n_clusters;
 
-    CGGMResult(const arma::mat& R, const arma::vec& A,
+    CGGMResult(const arma::mat& R, const arma::vec& D,
                const arma::ivec& u, double lambda, double loss) : R(R),
-               A(A), u(u), lambda(lambda), loss(loss)
+               D(D), u(u), lambda(lambda), loss(loss)
     {
         n_clusters = R.n_cols;
     }
@@ -57,8 +57,8 @@ inline Rcpp::List convert_to_RcppList(const std::vector<CGGMResult>& results)
     arma::mat R(max_n_clusters, sum_n_clusters);
     int R_index = 0;
 
-    // Initialize matrix holding A
-    arma::mat A(max_n_clusters, n_results);
+    // Initialize matrix holding D
+    arma::mat D(max_n_clusters, n_results);
 
     for (int i = 0; i < n_results; i++) {
         const CGGMResult& current = results[i];
@@ -75,10 +75,10 @@ inline Rcpp::List convert_to_RcppList(const std::vector<CGGMResult>& results)
         // Add column with cluster IDs
         clusters.col(i) = current.u;
 
-        // Add A and R
-        for (int j = 0; j < (int) A.n_rows; j++) {
+        // Add D and R
+        for (int j = 0; j < (int) D.n_rows; j++) {
             if (j < current.n_clusters) {
-                A(j, i) = current.A(j);
+                D(j, i) = current.D(j);
 
                 for (int k = 0; k < (int) R.n_rows; k++) {
                     if (k < (int) current.R.n_rows) {
@@ -90,14 +90,14 @@ inline Rcpp::List convert_to_RcppList(const std::vector<CGGMResult>& results)
 
                 R_index++;
             } else {
-                A(j, i) = 0;
+                D(j, i) = 0;
             }
         }
     }
 
     return Rcpp::List::create(Rcpp::Named("clusters") = clusters + 1,
                               Rcpp::Named("R") = R,
-                              Rcpp::Named("A") = A,
+                              Rcpp::Named("D") = D,
                               Rcpp::Named("lambdas") = lambdas,
                               Rcpp::Named("losses") = losses,
                               Rcpp::Named("cluster_counts") = cluster_counts);

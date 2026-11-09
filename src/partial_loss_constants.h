@@ -7,7 +7,7 @@
 
 
 struct PartialLossConstants {
-    // Ordered like Variables::m_D
+    // Ordered like Variables::m_distances
     arma::vec m_E;
     arma::vec m_uSU;
     double m_uSu;
@@ -32,14 +32,15 @@ struct PartialLossConstants {
 
         // Copy the distances, they serve as a starting point for computing
         // distances after modifying one row/column of R
-        m_E = vars.m_D;
+        m_E = vars.m_distances;
 
         for (int j = 0; j < (int) W.n_cols; j++) {
             arma::uword e = W.col_ptrs[j];
 
             for (auto W_it = W.begin_col(j); W_it != W.end_col(j); ++W_it, ++e) {
-                // In this loop, compute D^2 - p(k) * (R(i, k) - R(j, k)) for
-                // all i and j not equal to k. This allows all distances between
+                // In this loop, compute the squared distance minus
+                // p(k) * (R(i, k) - R(j, k)) for all i and j not equal to k.
+                // This allows all distances between
                 // i and j (again not equal to k) to be calculated much faster,
                 // as only 5 additional flops are required to compute the new
                 // distance instead of O(n_clusters) flops

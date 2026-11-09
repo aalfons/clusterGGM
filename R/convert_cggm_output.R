@@ -22,7 +22,7 @@
 
     # Add list with the two relevant components of the current solution
     estimate[[i]] <- list(
-      A = object$A[1:c_i, i],
+      D = object$D[1:c_i, i],
       R = object$R[1:c_i, (cc_i + 1):(cc_i + c_i)]
     )
   }

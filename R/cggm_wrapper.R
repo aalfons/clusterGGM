@@ -9,10 +9,10 @@
     # Initial estimate for Theta
     Theta = .initial_Theta(S)
 
-    # Extract R and A from Theta
+    # Extract R and D from Theta
     R = Theta
     diag(R) = 0
-    A = diag(Theta)
+    D = diag(Theta)
 
     # Each observation starts as its own cluster
     u = c(1:ncol(S)) - 1
@@ -41,7 +41,7 @@
     # Execute algorithm
     result = .cggm(
         W_keys = W_sparse$keys, W_values = W_sparse$values, W_lassoi = W_lasso,
-        Ri = as.matrix(R), Ai = A, pi = p, ui = u, S = S,
+        Ri = as.matrix(R), Di = D, pi = p, ui = u, S = S,
         lambdas = lambda_cpath, lambda_lasso = lambda_lasso,
         eps_lasso = eps_lasso, eps_fusions = fusion_threshold,
         scale_factor_cpath = scale_factor_cpath, scale_factor_lasso = 1,

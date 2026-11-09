@@ -61,7 +61,7 @@
 #' \item{estimate}{A list in which each component parametrizes the estimated
 #' matrix without the refitting step for the corresponding value of the
 #' aggregation parameter \code{lambda_cpath}. Each component is in turn a
-#' list containing the matrices \code{A} and \code{R} of this parametrization.
+#' list containing the matrices \code{D} and \code{R} of this parametrization.
 #' It is not recommended to use these directly, instead use the accessor
 #' functions \code{\link{get_precision}()} and \code{\link{get_covariance}()}.}
 #' \item{estimate_refit}{Same as \code{estimate}, but for the solutions with
@@ -293,7 +293,7 @@ cggm_cov <- function(S_inv, ...)
   for (i in 1:n) {
     # Prepare input
     R = as.matrix(cggm_output$estimate[[i]]$R)
-    A = cggm_output$estimate[[i]]$A
+    D = cggm_output$estimate[[i]]$D
     u = cggm_output$clusters[i, ]
 
     # Elements of R that the sparsity penalty shrunk to zero
@@ -316,7 +316,7 @@ cggm_cov <- function(S_inv, ...)
 
     # Start every refit from a scaled identity matrix, so that a given
     # aggregation and sparsity structure always yields the same solution
-    A = rep(start_scale, max(u))
+    D = rep(start_scale, max(u))
     R = matrix(0, nrow = max(u), ncol = max(u))
 
     # Impose the sparsity structure on R and set the flags in the matrix
@@ -328,7 +328,7 @@ cggm_cov <- function(S_inv, ...)
     # Execute algorithm
     result = .cggm(
       W_keys = W_cpath$keys, W_values = W_cpath$values,
-      W_lassoi = W_lasso, Ri = R, Ai = A, pi = p, ui = u - 1,
+      W_lassoi = W_lasso, Ri = R, Di = D, pi = p, ui = u - 1,
       S = cggm_output$inputs$S, lambdas = c(0), lambda_lasso = 0,
       eps_lasso = cggm_output$inputs$eps_lasso, eps_fusions = 0,
       scale_factor_cpath = 0, scale_factor_lasso = 0,

@@ -98,7 +98,7 @@ void Newton_descent(Variables& vars, const arma::mat& Rstar0_inv,
     );
 
     // Compute descent direction
-    arma::vec d;
+    arma::vec descent_direction;
 
     // Compute Hessian
     arma::mat H = hessian(
@@ -122,20 +122,20 @@ void Newton_descent(Variables& vars, const arma::mat& Rstar0_inv,
 
         free_elements = free_elements.head(n_free);
 
-        d = arma::zeros(g.n_elem);
-        d(free_elements) = -arma::solve(
+        descent_direction = arma::zeros(g.n_elem);
+        descent_direction(free_elements) = -arma::solve(
             H(free_elements, free_elements), g(free_elements)
         );
     } else if (H.n_cols <= 20) {
         // Slower, more accurate solver for small Hessian
-        d = -arma::solve(H, g);
+        descent_direction = -arma::solve(H, g);
     } else {
         // Faster solver for larger Hessian, exploiting that it is symmetric
-        d = -arma::solve(H, g, arma::solve_opts::likely_sympd);
+        descent_direction = -arma::solve(H, g, arma::solve_opts::likely_sympd);
     }
 
     // Compute interval for allowable step sizes
-    arma::vec step_sizes = max_step_size(vars, Rstar0_inv, d, k);
+    arma::vec step_sizes = max_step_size(vars, Rstar0_inv, descent_direction, k);
 
     // Set minimum step size to 0. Maximum could be set to a lower value (i.e.,
     // 2) to improve computation times, but may lead to undesired side effects
@@ -147,13 +147,14 @@ void Newton_descent(Variables& vars, const arma::mat& Rstar0_inv,
 
     // Find the optimal step size
     double s = step_size_gss(
-        vars, consts, Rstar0_inv, W_cpath, W_lasso, d, lambda_cpath,
-        lambda_lasso, eps_lasso, k, step_sizes(0), step_sizes(1), gss_tol
+        vars, consts, Rstar0_inv, W_cpath, W_lasso, descent_direction,
+        lambda_cpath, lambda_lasso, eps_lasso, k, step_sizes(0), step_sizes(1),
+        gss_tol
     );
 
-    // Update R and A using the obtained step size, also, reuse the constant
+    // Update R and D using the obtained step size, also, reuse the constant
     // parts of the distances
-    vars.update_cluster(s * d, consts.m_E, k);
+    vars.update_cluster(s * descent_direction, consts.m_E, k);
 }
 
 
@@ -179,8 +180,8 @@ int fusion_check(const Variables& vars, double eps_fusions, int k)
     arma::uword e = vars.m_W.col_ptrs[k];
 
     for (auto W_it = vars.m_W.begin_col(k); W_it != vars.m_W.end_col(k); ++W_it, ++e) {
-        if (min_val > vars.m_D(e)) {
-            min_val = vars.m_D(e);
+        if (min_val > vars.m_distances(e)) {
+            min_val = vars.m_distances(e);
             min_idx = W_it.row();
         }
     }
@@ -249,7 +250,7 @@ void fuse_clusters(Variables& vars, arma::sp_mat& W_cpath,
 // [[Rcpp::export(.cggm)]]
 Rcpp::List cggm(const arma::mat& W_keys, const arma::vec& W_values,
                 const arma::mat& W_lassoi, const arma::mat& Ri,
-                const arma::vec& Ai, const arma::ivec& pi,
+                const arma::vec& Di, const arma::ivec& pi,
                 const arma::ivec& ui, const arma::mat& S,
                 const arma::vec& lambdas, double lambda_lasso,
                 double eps_lasso, double eps_fusions, double scale_factor_cpath,
@@ -282,7 +283,7 @@ Rcpp::List cggm(const arma::mat& W_keys, const arma::vec& W_values,
     std::list<Rcpp::NumericVector> loss_progressions;
 
     // Struct with optimization variables
-    Variables vars(Ri, Ai, W_cpath, pi, ui);
+    Variables vars(Ri, Di, W_cpath, pi, ui);
 
     // Minimize  for each value for lambda_cpath
     for (int lambda_index = 0; lambda_index < (int) lambdas.n_elem; lambda_index++) {
@@ -386,7 +387,7 @@ Rcpp::List cggm(const arma::mat& W_keys, const arma::vec& W_values,
         if (results.empty() || store_all_res ||
                 (results.back().n_clusters > (int) vars.m_R.n_cols)) {
             results.emplace_back(
-                vars.m_R, vars.m_A, vars.m_u, lambdas(lambda_index), l1
+                vars.m_R, vars.m_D, vars.m_u, lambdas(lambda_index), l1
             );
         }
 

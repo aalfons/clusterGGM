@@ -37,10 +37,10 @@ gradient(const Variables& vars, const arma::mat& Rstar0_inv,
 
     // Create references to the variables in the struct
     const arma::mat &R = vars.m_R;
-    const arma::vec &A = vars.m_A;
+    const arma::vec &D = vars.m_D;
     const arma::ivec &p = vars.m_p;
     const arma::ivec &u = vars.m_u;
-    const arma::vec &D = vars.m_D;
+    const arma::vec &distances = vars.m_distances;
 
     // Number of clusters
     int n_clusters = R.n_cols;
@@ -53,14 +53,14 @@ gradient(const Variables& vars, const arma::mat& Rstar0_inv,
 
     // Some temporary variables
     arma::vec temp_log_0 = Rstar0_inv * r_k;
-    double temp_log_1 = A(k) + (p(k) - 1) * R(k, k);
+    double temp_log_1 = D(k) + (p(k) - 1) * R(k, k);
     temp_log_1 -= p(k) * arma::dot(r_k, temp_log_0);
 
-    // Gradient for A[k]
-    result(0) = -1.0 / temp_log_1 - (p(k) - 1) / (A(k) - R(k, k));
+    // Gradient for D[k]
+    result(0) = -1.0 / temp_log_1 - (p(k) - 1) / (D(k) - R(k, k));
 
     // Gradient for R[k, k]
-    result(1 + k) = -(p(k) - 1) / temp_log_1 + (p(k) - 1) / (A(k) - R(k, k));
+    result(1 + k) = -(p(k) - 1) / temp_log_1 + (p(k) - 1) / (D(k) - R(k, k));
 
     // Temporary vector to store gradient of R[k, -k] in
     arma::vec grad_r_k = 2 * p(k) / temp_log_1 * temp_log_0;
@@ -73,12 +73,12 @@ gradient(const Variables& vars, const arma::mat& Rstar0_inv,
     }
 
     // Covariance part
-    // Gradient for A[k]
-    double cov_grad_a_kk = partial_trace(S, u, k);
-    result(0) += cov_grad_a_kk;
+    // Gradient for D[k]
+    double cov_grad_d_kk = partial_trace(S, u, k);
+    result(0) += cov_grad_d_kk;
 
     // Gradient for R[k, k]
-    result(1 + k) += sum_selected_elements(S, u, p, k) - cov_grad_a_kk;
+    result(1 + k) += sum_selected_elements(S, u, p, k) - cov_grad_d_kk;
 
     // Gradient for R[k, -k]
     grad_r_k = 2 * sum_multiple_selected_elements(S, u, p, k);
@@ -93,7 +93,7 @@ gradient(const Variables& vars, const arma::mat& Rstar0_inv,
     // Skip if lambda is not positive
     if (lambda_cpath > 0) {
         // Clusterpath part
-        double grad_a_kk = 0;
+        double grad_d_kk = 0;
         double grad_r_kk = 0;
         grad_r_k = arma::vec(n_clusters, arma::fill::zeros);
 
@@ -105,10 +105,10 @@ gradient(const Variables& vars, const arma::mat& Rstar0_inv,
             int l = W_it.row();
 
             // Compute the inverse of the distance between k and l
-            double inv_norm_kl = 1.0 / std::max(D(e), 1e-12);
+            double inv_norm_kl = 1.0 / std::max(distances(e), 1e-12);
 
             // Add to gradients
-            grad_a_kk += (A(k) - A(l)) * (*W_it) * inv_norm_kl;
+            grad_d_kk += (D(k) - D(l)) * (*W_it) * inv_norm_kl;
             grad_r_kk +=
                 (R(k, k) - R(k, l)) * (p(k) - 1) * (*W_it) * inv_norm_kl;
 
@@ -137,7 +137,7 @@ gradient(const Variables& vars, const arma::mat& Rstar0_inv,
                 if (l == k) continue;
 
                 // Compute the inverse of the distance between m and l
-                double inv_norm_ml = 1.0 / std::max(D(e_m), 1e-12);
+                double inv_norm_ml = 1.0 / std::max(distances(e_m), 1e-12);
 
                 // Add to the gradient
                 grad_r_k(m) +=
@@ -146,7 +146,7 @@ gradient(const Variables& vars, const arma::mat& Rstar0_inv,
         }
 
         // Add to the complete gradient again
-        result(0) += lambda_cpath * grad_a_kk;
+        result(0) += lambda_cpath * grad_d_kk;
         result(1 + k) += lambda_cpath * grad_r_kk;
         for (int i = 0; i < n_clusters; i++) {
             if (i == k) continue;

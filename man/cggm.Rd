@@ -93,7 +93,7 @@ An object of class \code{"CGGM"} with the following components:
 \item{estimate}{A list in which each component parametrizes the estimated
 matrix without the refitting step for the corresponding value of the
 aggregation parameter \code{lambda_cpath}. Each component is in turn a
-list containing the matrices \code{A} and \code{R} of this parametrization.
+list containing the matrices \code{D} and \code{R} of this parametrization.
 It is not recommended to use these directly, instead use the accessor
 functions \code{\link{get_precision}()} and \code{\link{get_covariance}()}.}
 \item{estimate_refit}{Same as \code{estimate}, but for the solutions with

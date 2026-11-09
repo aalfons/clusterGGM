@@ -36,9 +36,9 @@ hessian(const Variables& vars, const arma::mat& RStar0_inv,
 
     // Create references to the variables in the struct
     const arma::mat &R = vars.m_R;
-    const arma::vec &A = vars.m_A;
-    const arma::ivec &p = vars.m_p;
     const arma::vec &D = vars.m_D;
+    const arma::ivec &p = vars.m_p;
+    const arma::vec &distances = vars.m_distances;
 
     // Number of clusters
     int n_clusters = R.n_cols;
@@ -53,20 +53,20 @@ hessian(const Variables& vars, const arma::mat& RStar0_inv,
     arma::vec Vr_k = RStar0_inv * r_k;
 
     // Compute h
-    double h = A(k) + (p(k) - 1) * R(k, k) - p(k) * arma::dot(r_k, Vr_k);
+    double h = D(k) + (p(k) - 1) * R(k, k) - p(k) * arma::dot(r_k, Vr_k);
     double h2 = square(h);
 
     // LOG DET PART
-    // d/d(a_kk)^2
-    double temp_logdet_0 = (p(k) - 1) / square(A(k) - R(k, k));
+    // d/d(d_kk)^2
+    double temp_logdet_0 = (p(k) - 1) / square(D(k) - R(k, k));
 
     result(0, 0) = 1.0 / h2 + temp_logdet_0;
 
-    // d/d(a_kk)d(r_kk)
+    // d/d(d_kk)d(r_kk)
     result(0, 1 + k) = (p(k) - 1) / h2 - temp_logdet_0;
     result(1 + k, 0) = result(0, 1 + k);
 
-    // d/d(a_kk)d(r_k)
+    // d/d(d_kk)d(r_k)
     arma::vec temp_logdet_1 = -2.0 / h2 * p(k) * Vr_k;
 
     for (int i = 0; i < n_clusters; i++) {
@@ -129,19 +129,19 @@ hessian(const Variables& vars, const arma::mat& RStar0_inv,
             int l = W_it.row();
 
             // Compute the inverse of the distance between k and l
-            double inv_norm_kl1 = 1.0 / std::max(D(e), 1e-12);
+            double inv_norm_kl1 = 1.0 / std::max(distances(e), 1e-12);
             double inv_norm_kl2 = inv_norm_kl1 * inv_norm_kl1;
             double inv_norm_kl3 = inv_norm_kl2 * inv_norm_kl1;
 
-            // d/d(a_kk)^2
+            // d/d(d_kk)^2
             double temp_cpath_0 = inv_norm_kl1;
-            temp_cpath_0 -= square(A(k) - A(l)) * inv_norm_kl3;
+            temp_cpath_0 -= square(D(k) - D(l)) * inv_norm_kl3;
             temp_cpath_0 *= (*W_it);
             H_cpath(0, 0) += temp_cpath_0;
 
-            // d/d(a_kk)d(r_kk)
+            // d/d(d_kk)d(r_kk)
             temp_cpath_0 = -(p(k) - 1) * (*W_it) * inv_norm_kl3;
-            temp_cpath_0 *= (A(k) - A(l)) * (R(k, k) - R(k, l));
+            temp_cpath_0 *= (D(k) - D(l)) * (R(k, k) - R(k, l));
             H_cpath(k + 1, 0) += temp_cpath_0;
             H_cpath(0, k + 1) += temp_cpath_0;
 
@@ -151,10 +151,10 @@ hessian(const Variables& vars, const arma::mat& RStar0_inv,
             temp_cpath_0 *= (*W_it) * (p(k) - 1);
             H_cpath(k + 1, k + 1) += temp_cpath_0;
 
-            // Part of d/d(a_kk)d(r_k)
+            // Part of d/d(d_kk)d(r_k)
             double temp_cpath_1 = (p(k) - 1) * (R(l, k) - R(k, k));
             temp_cpath_1 += (p(l) - 1) * (R(k, l) - R(l, l));
-            temp_cpath_0 = -(*W_it) * inv_norm_kl3 * (A(k) - A(l));
+            temp_cpath_0 = -(*W_it) * inv_norm_kl3 * (D(k) - D(l));
             temp_cpath_0 *= temp_cpath_1;
             H_cpath(0, l + 1) += temp_cpath_0;
             H_cpath(l + 1, 0) += temp_cpath_0;
@@ -193,14 +193,14 @@ hessian(const Variables& vars, const arma::mat& RStar0_inv,
                 H_cpath.col(m + 1).subvec(1, n_clusters) -= (scale3 * u(m)) * u;
             }
 
-            // Remaining parts of d/d(a_kk)d(r_k), d/d(r_kk)d(r_k), and the
+            // Remaining parts of d/d(d_kk)d(r_k), d/d(r_kk)d(r_k), and the
             // symmetric l-vs-m entries
-            double coef_a = -scale3 * (A(k) - A(l));
+            double coef_d = -scale3 * (D(k) - D(l));
             double coef_r = -scale3 * (p(k) - 1) * (R(k, k) - R(k, l));
             double coef_l = -scale3 * temp_cpath_1;
 
-            H_cpath.col(0).subvec(1, n_clusters) += coef_a * u;
-            H_cpath.row(0).subvec(1, n_clusters) += coef_a * u.t();
+            H_cpath.col(0).subvec(1, n_clusters) += coef_d * u;
+            H_cpath.row(0).subvec(1, n_clusters) += coef_d * u.t();
 
             H_cpath.col(k + 1).subvec(1, n_clusters) += coef_r * u;
             H_cpath.row(k + 1).subvec(1, n_clusters) += coef_r * u.t();
@@ -220,7 +220,7 @@ hessian(const Variables& vars, const arma::mat& RStar0_inv,
 
                 if (l == k || m == k) continue;
 
-                double inv_norm_ml1 = 1.0 / std::max(D(e_m), 1e-12);
+                double inv_norm_ml1 = 1.0 / std::max(distances(e_m), 1e-12);
                 double inv_norm_ml2 = inv_norm_ml1 * inv_norm_ml1;
 
                 // d/d(r_mm)d(r_mm)

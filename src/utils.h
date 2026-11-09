@@ -6,7 +6,7 @@
 
 struct Variables;
 
-arma::mat compute_Theta(const arma::mat& R, const arma::vec& A,
+arma::mat compute_Theta(const arma::mat& R, const arma::vec& D,
                         const arma::ivec& u);
 
 double square(double x);
@@ -36,7 +36,7 @@ sum_multiple_selected_elements(const arma::mat& S,
                                const arma::ivec& u,
                                const arma::ivec& p, int k);
 
-void update_RA_inplace(arma::mat& R, arma::vec& A,
+void update_RD_inplace(arma::mat& R, arma::vec& D,
                        const arma::vec& values, int k);
 
 #endif // UTILS_H

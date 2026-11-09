@@ -5,7 +5,7 @@
 
 arma::vec max_step_size(const Variables& vars,
                         const arma::mat& Rstar0_inv,
-                        const arma::vec& d, int k);
+                        const arma::vec& descent_direction, int k);
 
 double step_size_gss(const Variables& vars, const PartialLossConstants& consts,
                      const arma::mat& Rstar0_inv,

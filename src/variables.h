@@ -6,33 +6,33 @@
 
 
 struct Variables {
-    /* m_D holds one distance per nonzero of m_W, ordered as the column
+    /* m_distances holds one distance per nonzero of m_W, ordered as the column
      * iterators of m_W visit them, so m_W.col_ptrs[j] indexes the first
      * distance of column j. The distances are dense because assigning an exact
      * zero through an sp_mat iterator deletes the element.
      */
     arma::sp_mat m_W;
-    arma::vec m_D;
+    arma::vec m_distances;
     arma::mat m_R;
     arma::mat m_Rstar;
-    arma::vec m_A;
+    arma::vec m_D;
     arma::ivec m_p;
     arma::ivec m_u;
 
-    Variables(const arma::mat& R, const arma::vec& A,
+    Variables(const arma::mat& R, const arma::vec& D,
               const arma::sp_mat& W, const arma::ivec& p,
               const arma::ivec& u)
     {
         // Set attributes
         m_R = R;
-        m_A = A;
+        m_D = D;
         m_p = p;
         m_u = u;
 
         // Compute R*
         m_Rstar = R;
         for (int i = 0; i < (int) R.n_cols; i++) {
-            m_Rstar(i, i) += (A(i) - R(i, i)) / p(i);
+            m_Rstar(i, i) += (D(i) - R(i, i)) / p(i);
         }
 
         // Compute the distance matrix for the first time
@@ -55,7 +55,7 @@ struct Variables {
         int n_clusters = m_R.n_rows;
 
         // Initialize result
-        double result = square(m_A(i) - m_A(j));
+        double result = square(m_D(i) - m_D(j));
 
         for (int k = 0; k < n_clusters; k++) {
             if (k == i || k == j) {
@@ -83,7 +83,7 @@ struct Variables {
                 int i = it.row();
 
                 // Compute distance
-                m_D(e) = distance(i, j);
+                m_distances(e) = distance(i, j);
             }
         }
     }
@@ -98,7 +98,7 @@ struct Variables {
 
         // Copy W to get the same sparsity structure
         m_W = W;
-        m_D.set_size(m_W.n_nonzero);
+        m_distances.set_size(m_W.n_nonzero);
 
         // Set the distances between the clusters for which there is a nonzero
         // weight
@@ -108,16 +108,16 @@ struct Variables {
     void update_cluster(const arma::vec& values,
                         const arma::vec& E, int k)
     {
-        /* Update elements of R and A that correspond to cluster k. Also update
+        /* Update elements of R and D that correspond to cluster k. Also update
          * the distances and R*
          *
          * Inputs:
-         * values: update in the form [a_kk, r_k]
+         * values: update in the form [d_kk, r_k]
          * k: cluster of interest
          */
 
-        // Update the values of R and A
-        update_RA_inplace(m_R, m_A, values, k);
+        // Update the values of R and D
+        update_RD_inplace(m_R, m_D, values, k);
 
         // Update the distances
         for (int j = 0; j < (int) m_W.n_cols; j++) {
@@ -130,12 +130,12 @@ struct Variables {
                 // If i and j are not equal to k, there is a more efficient
                 // approach to updating the weights
                 if (i == k || j == k) {
-                    m_D(e) = distance(i, j);
+                    m_distances(e) = distance(i, j);
                 } else {
                     // Compute distance
                     double d_ij = E(e);
                     d_ij += m_p(k) * square(m_R(i, k) - m_R(j, k));
-                    m_D(e) = std::sqrt(d_ij);
+                    m_distances(e) = std::sqrt(d_ij);
                 }
             }
         }
@@ -143,7 +143,7 @@ struct Variables {
         // Update R*
         m_Rstar.row(k) = m_R.row(k);
         m_Rstar.col(k) = m_R.col(k);
-        m_Rstar(k, k) += (m_A(k) - m_R(k, k)) / m_p(k);
+        m_Rstar(k, k) += (m_D(k) - m_R(k, k)) / m_p(k);
     }
 
     void fuse_clusters(int k, int m, const arma::sp_mat& W)
@@ -180,8 +180,8 @@ struct Variables {
         double w_k = static_cast<double>(m_p(k)) / size_km;
         double w_m = static_cast<double>(m_p(m)) / size_km;
 
-        // Update A
-        m_A(k) = w_k * m_A(k) + w_m * m_A(m);
+        // Update D
+        m_D(k) = w_k * m_D(k) + w_m * m_D(m);
 
         // Update R
         if (m_p(k) == 1) {
@@ -211,12 +211,12 @@ struct Variables {
         m_Rstar.col(k) = m_R.col(k);
 
         // Finalize the update of R*
-        m_Rstar(k, k) += (m_A(k) - m_R(k, k)) / (m_p(k) + m_p(m));
+        m_Rstar(k, k) += (m_D(k) - m_R(k, k)) / (m_p(k) + m_p(m));
 
-        // Drop row/column m from R and R* and the kth element from A
+        // Drop row/column m from R and R* and the kth element from D
         drop_variable_inplace(m_R, m);
         drop_variable_inplace(m_Rstar, m);
-        drop_variable_inplace(m_A, m);
+        drop_variable_inplace(m_D, m);
 
         // Update p
         m_p(k) += m_p(m);
@@ -224,7 +224,7 @@ struct Variables {
         // Drop the cluster size for m, shifting later cluster sizes down
         m_p.shed_row(m);
 
-        // After A and R have been updated, we can compute the new between
+        // After D and R have been updated, we can compute the new between
         // cluster distances
         set_distances(W);
     }

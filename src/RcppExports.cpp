@@ -12,8 +12,8 @@ Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
 // cggm
-Rcpp::List cggm(const arma::mat& W_keys, const arma::vec& W_values, const arma::mat& W_lassoi, const arma::mat& Ri, const arma::vec& Ai, const arma::ivec& pi, const arma::ivec& ui, const arma::mat& S, const arma::vec& lambdas, double lambda_lasso, double eps_lasso, double eps_fusions, double scale_factor_cpath, double scale_factor_lasso, double gss_tol, double conv_tol, int max_iter, bool store_all_res, bool refit, const arma::imat& refit_lasso, int verbose);
-RcppExport SEXP _clusterGGM_cggm(SEXP W_keysSEXP, SEXP W_valuesSEXP, SEXP W_lassoiSEXP, SEXP RiSEXP, SEXP AiSEXP, SEXP piSEXP, SEXP uiSEXP, SEXP SSEXP, SEXP lambdasSEXP, SEXP lambda_lassoSEXP, SEXP eps_lassoSEXP, SEXP eps_fusionsSEXP, SEXP scale_factor_cpathSEXP, SEXP scale_factor_lassoSEXP, SEXP gss_tolSEXP, SEXP conv_tolSEXP, SEXP max_iterSEXP, SEXP store_all_resSEXP, SEXP refitSEXP, SEXP refit_lassoSEXP, SEXP verboseSEXP) {
+Rcpp::List cggm(const arma::mat& W_keys, const arma::vec& W_values, const arma::mat& W_lassoi, const arma::mat& Ri, const arma::vec& Di, const arma::ivec& pi, const arma::ivec& ui, const arma::mat& S, const arma::vec& lambdas, double lambda_lasso, double eps_lasso, double eps_fusions, double scale_factor_cpath, double scale_factor_lasso, double gss_tol, double conv_tol, int max_iter, bool store_all_res, bool refit, const arma::imat& refit_lasso, int verbose);
+RcppExport SEXP _clusterGGM_cggm(SEXP W_keysSEXP, SEXP W_valuesSEXP, SEXP W_lassoiSEXP, SEXP RiSEXP, SEXP DiSEXP, SEXP piSEXP, SEXP uiSEXP, SEXP SSEXP, SEXP lambdasSEXP, SEXP lambda_lassoSEXP, SEXP eps_lassoSEXP, SEXP eps_fusionsSEXP, SEXP scale_factor_cpathSEXP, SEXP scale_factor_lassoSEXP, SEXP gss_tolSEXP, SEXP conv_tolSEXP, SEXP max_iterSEXP, SEXP store_all_resSEXP, SEXP refitSEXP, SEXP refit_lassoSEXP, SEXP verboseSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -21,7 +21,7 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< const arma::vec& >::type W_values(W_valuesSEXP);
     Rcpp::traits::input_parameter< const arma::mat& >::type W_lassoi(W_lassoiSEXP);
     Rcpp::traits::input_parameter< const arma::mat& >::type Ri(RiSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type Ai(AiSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type Di(DiSEXP);
     Rcpp::traits::input_parameter< const arma::ivec& >::type pi(piSEXP);
     Rcpp::traits::input_parameter< const arma::ivec& >::type ui(uiSEXP);
     Rcpp::traits::input_parameter< const arma::mat& >::type S(SSEXP);
@@ -38,7 +38,7 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< bool >::type refit(refitSEXP);
     Rcpp::traits::input_parameter< const arma::imat& >::type refit_lasso(refit_lassoSEXP);
     Rcpp::traits::input_parameter< int >::type verbose(verboseSEXP);
-    rcpp_result_gen = Rcpp::wrap(cggm(W_keys, W_values, W_lassoi, Ri, Ai, pi, ui, S, lambdas, lambda_lasso, eps_lasso, eps_fusions, scale_factor_cpath, scale_factor_lasso, gss_tol, conv_tol, max_iter, store_all_res, refit, refit_lasso, verbose));
+    rcpp_result_gen = Rcpp::wrap(cggm(W_keys, W_values, W_lassoi, Ri, Di, pi, ui, S, lambdas, lambda_lasso, eps_lasso, eps_fusions, scale_factor_cpath, scale_factor_lasso, gss_tol, conv_tol, max_iter, store_all_res, refit, refit_lasso, verbose));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -160,15 +160,15 @@ BEGIN_RCPP
 END_RCPP
 }
 // compute_Theta
-arma::mat compute_Theta(const arma::mat& R, const arma::vec& A, const arma::ivec& u);
-RcppExport SEXP _clusterGGM_compute_Theta(SEXP RSEXP, SEXP ASEXP, SEXP uSEXP) {
+arma::mat compute_Theta(const arma::mat& R, const arma::vec& D, const arma::ivec& u);
+RcppExport SEXP _clusterGGM_compute_Theta(SEXP RSEXP, SEXP DSEXP, SEXP uSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::mat& >::type R(RSEXP);
-    Rcpp::traits::input_parameter< const arma::vec& >::type A(ASEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type D(DSEXP);
     Rcpp::traits::input_parameter< const arma::ivec& >::type u(uSEXP);
-    rcpp_result_gen = Rcpp::wrap(compute_Theta(R, A, u));
+    rcpp_result_gen = Rcpp::wrap(compute_Theta(R, D, u));
     return rcpp_result_gen;
 END_RCPP
 }

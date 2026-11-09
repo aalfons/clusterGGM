@@ -6,7 +6,7 @@
 
 // [[Rcpp::export(.compute_Theta)]]
 arma::mat compute_Theta(const arma::mat& R,
-                        const arma::vec& A,
+                        const arma::vec& D,
                         const arma::ivec& u)
 {
     // Preliminaries
@@ -22,7 +22,7 @@ arma::mat compute_Theta(const arma::mat& R,
 
     // Add diagonal component
     for (int i = 0; i < n_variables; i++) {
-        result(i, i) = A(u(i));
+        result(i, i) = D(u(i));
     }
 
     return result;
@@ -369,14 +369,14 @@ sum_multiple_selected_elements(const arma::mat& S,
 }
 
 
-void update_RA_inplace(arma::mat& R, arma::vec& A,
+void update_RD_inplace(arma::mat& R, arma::vec& D,
                        const arma::vec& values, int k)
 {
     // Number of clusters
     int n_clusters = R.n_cols;
 
     // The updating
-    A(k) += values(0);
+    D(k) += values(0);
     R.col(k) += values.tail(n_clusters);
     R.row(k) += values.tail(n_clusters).t();
     R(k, k) -= values(1 + k);

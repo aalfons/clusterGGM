@@ -8,18 +8,18 @@
 
 arma::vec max_step_size(const Variables& vars,
                         const arma::mat& Rstar0_inv,
-                        const arma::vec& d, int k)
+                        const arma::vec& descent_direction, int k)
 {
     /* Compute the interval for the step size that keeps the result positive
      * definite.
      *
-     * Computations are done using the negative descent direction (-d) due to
+     * Computations are done using the negative descent direction due to
      * previous versions of this code using the gradient.
      *
      * Inputs:
      * vars: struct containing the optimization variables
      * Rstar0_inv: inverse of R* excluding row/column k
-     * d: descent direction
+     * descent_direction: descent direction
      * k: cluster of interest
      *
      * Output:
@@ -28,7 +28,7 @@ arma::vec max_step_size(const Variables& vars,
 
     // Create references to the variables in the struct
     const arma::mat &R = vars.m_R;
-    const arma::vec &A = vars.m_A;
+    const arma::vec &D = vars.m_D;
     const arma::ivec &p = vars.m_p;
 
     // Number of clusters
@@ -38,21 +38,23 @@ arma::vec max_step_size(const Variables& vars,
     arma::vec result(2);
 
     // Get parts of the descent direction
-    double d_a_kk = -d(0);
-    double d_r_kk = -d(1 + k);
+    double descent_direction_d_kk = -descent_direction(0);
+    double descent_direction_r_kk = -descent_direction(1 + k);
 
     if (n_clusters > 1) {
         // Get R[k, -k] and its descent direction
         arma::vec r_k = R.row(k).t();
         drop_variable_inplace(r_k, k);
-        arma::vec d_r_k = -d.tail(n_clusters);
-        drop_variable_inplace(d_r_k, k);
+        arma::vec descent_direction_r_k = -descent_direction.tail(n_clusters);
+        drop_variable_inplace(descent_direction_r_k, k);
 
         // Compute constants
         arma::vec temp0 = (r_k.t() * Rstar0_inv).t();
-        double c = A(k) + (p(k) - 1) * R(k, k) - p(k) * arma::dot(temp0, r_k);
-        double b = -d_a_kk - (p(k) - 1) * d_r_kk + 2 * p(k) * arma::dot(temp0, d_r_k);
-        double a = -p(k) * arma::dot(d_r_k, Rstar0_inv * d_r_k);
+        double c = D(k) + (p(k) - 1) * R(k, k) - p(k) * arma::dot(temp0, r_k);
+        double b = -descent_direction_d_kk - (p(k) - 1) * descent_direction_r_kk
+                   + 2 * p(k) * arma::dot(temp0, descent_direction_r_k);
+        double a = -p(k) * arma::dot(descent_direction_r_k,
+                                     Rstar0_inv * descent_direction_r_k);
 
         // Compute bounds. If the descent direction leaves the off-diagonal
         // elements of cluster k unchanged, a is zero and the constraint is
@@ -81,8 +83,8 @@ arma::vec max_step_size(const Variables& vars,
         result(0) = -10.0;
         result(1) = 10.0;
 
-        double a = A(k) + (p(k) - 1) * R(k, k);
-        double b = d_a_kk + (p(k) - 1) * d_r_kk;
+        double a = D(k) + (p(k) - 1) * R(k, k);
+        double b = descent_direction_d_kk + (p(k) - 1) * descent_direction_r_kk;
 
         if (b > 0) {
             result(1) = std::min(result(1), a / b);
@@ -91,11 +93,13 @@ arma::vec max_step_size(const Variables& vars,
         }
     }
 
-    // Second part of the log determinant: log(A[k] - R[k, k])
-    if (d_a_kk - d_r_kk > 0) {
-        result(1) = std::min(result(1), (A(k) - R(k, k)) / (d_a_kk - d_r_kk));
-    } else if (d_a_kk - d_r_kk < 0) {
-        result(0) = std::max(result(0), (A(k) - R(k, k)) / (d_a_kk - d_r_kk));
+    // Second part of the log determinant: log(D[k] - R[k, k])
+    double descent_direction_diff =
+        descent_direction_d_kk - descent_direction_r_kk;
+    if (descent_direction_diff > 0) {
+        result(1) = std::min(result(1), (D(k) - R(k, k)) / descent_direction_diff);
+    } else if (descent_direction_diff < 0) {
+        result(0) = std::max(result(0), (D(k) - R(k, k)) / descent_direction_diff);
     }
 
     // Add a buffer to compensate for numerical inaccuracies

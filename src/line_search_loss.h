@@ -13,7 +13,7 @@ struct LineSearchLoss {
      * along a fixed descent direction.
      *
      * Moving along the direction changes only row/column k of R and element k
-     * of A, and it changes them linearly in the step size. Every term of the
+     * of D, and it changes them linearly in the step size. Every term of the
      * partial loss is therefore a polynomial in the step size or the square
      * root of one, so the whole function is described by a fixed set of
      * coefficients. Those are computed once, after which each candidate step
@@ -61,7 +61,7 @@ struct LineSearchLoss {
 
         // Create references to the variables in the structs
         const arma::mat &R = vars.m_R;
-        const arma::vec &A = vars.m_A;
+        const arma::vec &D = vars.m_D;
         const arma::ivec &p = vars.m_p;
         const arma::vec &E = consts.m_E;
 
@@ -73,15 +73,15 @@ struct LineSearchLoss {
         m_eps_lasso = eps_lasso;
         m_pk_minus_1 = p(k) - 1;
 
-        // Change in A[k] and in column k of R per unit of step size
-        double d_akk = ddir(0);
-        arma::vec d_r = ddir.tail(n_clusters);
-        double d_rkk = d_r(k);
+        // Change in D[k] and in column k of R per unit of step size
+        double descent_direction_dkk = ddir(0);
+        arma::vec descent_direction_r = ddir.tail(n_clusters);
+        double descent_direction_rkk = descent_direction_r(k);
 
         // Current value and direction of R[-k, k]
         arma::vec r_k = R.col(k);
         drop_variable_inplace(r_k, k);
-        arma::vec v_k = d_r;
+        arma::vec v_k = descent_direction_r;
         drop_variable_inplace(v_k, k);
 
         // Coefficients of the quadratic form r_k' Rstar0_inv r_k. Computing
@@ -94,17 +94,19 @@ struct LineSearchLoss {
         double q2 = arma::dot(v_k, M_v);
 
         // Determinant part
-        m_det0 = A(k) + m_pk_minus_1 * R(k, k) - p(k) * q0;
-        m_det1 = d_akk + m_pk_minus_1 * d_rkk - p(k) * q1;
+        m_det0 = D(k) + m_pk_minus_1 * R(k, k) - p(k) * q0;
+        m_det1 = descent_direction_dkk + m_pk_minus_1 * descent_direction_rkk
+                 - p(k) * q1;
         m_det2 = -p(k) * q2;
 
-        m_diff0 = A(k) - R(k, k);
-        m_diff1 = d_akk - d_rkk;
+        m_diff0 = D(k) - R(k, k);
+        m_diff1 = descent_direction_dkk - descent_direction_rkk;
 
         // Covariance part
         m_cov0 = 2 * arma::dot(r_k, consts.m_uSU) + consts.m_uSu * R(k, k)
                  + m_diff0 * consts.m_pTraceS;
-        m_cov1 = 2 * arma::dot(v_k, consts.m_uSU) + consts.m_uSu * d_rkk
+        m_cov1 = 2 * arma::dot(v_k, consts.m_uSU)
+                 + consts.m_uSu * descent_direction_rkk
                  + m_diff1 * consts.m_pTraceS;
 
         // Clusterpath part, skip if lambda is not positive
@@ -153,16 +155,19 @@ struct LineSearchLoss {
                             c += weight * slope * slope;
                         };
 
-                        add_square(1.0, A(k) - A(l), d_akk);
+                        add_square(1.0, D(k) - D(l), descent_direction_dkk);
 
                         for (int m = 0; m < n_clusters; m++) {
                             if (m == k || m == l) continue;
 
-                            add_square(p(m), R(m, k) - R(m, l), d_r(m));
+                            add_square(p(m), R(m, k) - R(m, l),
+                                       descent_direction_r(m));
                         }
 
-                        add_square(p(k) - 1, R(k, k) - R(l, k), d_rkk - d_r(l));
-                        add_square(p(l) - 1, R(l, l) - R(l, k), -d_r(l));
+                        add_square(p(k) - 1, R(k, k) - R(l, k),
+                                   descent_direction_rkk - descent_direction_r(l));
+                        add_square(p(l) - 1, R(l, l) - R(l, k),
+                                   -descent_direction_r(l));
 
                         m_cpath_a(e) = a;
                         m_cpath_b(e) = b;
@@ -172,7 +177,8 @@ struct LineSearchLoss {
                         // depends on the step size, the rest of the squared
                         // distance is held in E
                         double base = R(i, k) - R(j, k);
-                        double slope = d_r(i) - d_r(j);
+                        double slope =
+                            descent_direction_r(i) - descent_direction_r(j);
 
                         m_cpath_a(e) = E(nz) + p(k) * base * base;
                         m_cpath_b(e) = 2.0 * p(k) * base * slope;
@@ -195,7 +201,7 @@ struct LineSearchLoss {
             }
 
             m_lasso_r = R.col(k);
-            m_lasso_d = d_r;
+            m_lasso_d = descent_direction_r;
         }
     }
 

@@ -61,7 +61,7 @@
 
     # Select warm start variables
     R = cggm_output$estimate[[warm_start_index]]$R
-    A = cggm_output$estimate[[warm_start_index]]$A
+    D = cggm_output$estimate[[warm_start_index]]$D
     u = cggm_output$clusters[warm_start_index, ] - 1
     p = as.numeric(table(u))
 
@@ -87,7 +87,7 @@
     # Execute algorithm
     result_extra = .cggm(
       W_keys = UWU_cpath$keys, W_values = UWU_cpath$values,
-      W_lassoi = UWU_lasso, Ri = as.matrix(R), Ai = A, pi = p,
+      W_lassoi = UWU_lasso, Ri = as.matrix(R), Di = D, pi = p,
       ui = u, S = cggm_output$inputs$S, lambdas = lambdas,
       lambda_lasso = cggm_output$inputs$lambda_lasso,
       eps_lasso = cggm_output$inputs$eps_lasso,

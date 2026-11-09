@@ -1,4 +1,4 @@
-# Reconstruct the estimated matrix from the parametrization in terms of A and R.
+# Reconstruct the estimated matrix from the parametrization in terms of D and R.
 # This is the inverse of the matrix that was supplied to the estimator, which is
 # the precision matrix for cggm() and the covariance matrix for cggm_cov(). Not
 # an S3 method, so that it can also be applied to a result before its class has
@@ -28,7 +28,7 @@
       }
       # Put together matrix
       estimate <- .compute_Theta(
-        R, estimate_list[[index]]$A, object$clusters[index, ] - 1
+        R, estimate_list[[index]]$D, object$clusters[index, ] - 1
       )
       # Row and column names
       rownames(estimate) <- rownames(object$inputs$S)

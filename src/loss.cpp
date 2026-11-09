@@ -32,10 +32,10 @@ double loss_complete(const Variables& vars, const arma::mat& S,
 
     // Create references to the variables in the struct
     const arma::mat &R = vars.m_R;
-    const arma::vec &A = vars.m_A;
+    const arma::vec &D = vars.m_D;
     const arma::ivec &p = vars.m_p;
     const arma::ivec &u = vars.m_u;
-    const arma::vec &D = vars.m_D;
+    const arma::vec &distances = vars.m_distances;
 
     // Number of clusters
     int n_clusters = R.n_cols;
@@ -49,12 +49,12 @@ double loss_complete(const Variables& vars, const arma::mat& S,
     double loss_det = std::log(arma::det(Rstar));
 
     for (int i = 0; i < n_clusters; i++) {
-        loss_det += (p(i) - 1) * std::log(A(i) - R(i, i));
+        loss_det += (p(i) - 1) * std::log(D(i) - R(i, i));
     }
 
-    // Covariance part of the loss: tr(S * Theta), where Theta is R and A
+    // Covariance part of the loss: tr(S * Theta), where Theta is R and D
     // expanded to the full n_variables x n_variables scale via u
-    double loss_cov = arma::accu(S % compute_Theta(R, A, u));
+    double loss_cov = arma::accu(S % compute_Theta(R, D, u));
 
     // Clusterpath part
     double loss_cpath = 0;
@@ -66,7 +66,7 @@ double loss_complete(const Variables& vars, const arma::mat& S,
 
             for (auto W_it = W_cpath.begin_col(i); W_it != W_cpath.end_col(i); ++W_it, ++e) {
                 if (i > (int) W_it.row()) {
-                    loss_cpath += (*W_it) * D(e);
+                    loss_cpath += (*W_it) * distances(e);
                 }
             }
         }
