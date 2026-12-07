@@ -8,35 +8,33 @@ taglasso(
   X,
   A,
   pendiag = FALSE,
-  lambda1,
-  lambda2,
+  lambda_cluster,
+  lambda_sparsity,
   adaptive = FALSE,
   power_adaptive = 1,
   W_sparsity = NULL,
-  rho = 10^-2,
+  rho = 0.01,
   it_in = 100,
   it_out = 10,
-  refitting = TRUE,
-  it_in_refit = 100,
-  it_out_refit = 10
+  refit = TRUE
 )
 }
 \arguments{
 \item{X}{An (\eqn{n}x\eqn{p})-matrix of \eqn{p} variables and \eqn{n}
-observations}
+observations.}
 
 \item{A}{An (\eqn{p}x\eqn{|T|})- binary matrix incorporating the tree-based
-aggregation structure}
+aggregation structure.}
 
 \item{pendiag}{Logical indicator whether or not to penalize the diagonal in
 Omega. The default is \code{FALSE} (no penalization of the diagonal)}
 
-\item{lambda1}{Aggregation tuning parameter.}
+\item{lambda_cluster}{Aggregation tuning parameter.}
 
-\item{lambda2}{Sparsity tuning parameter.}
+\item{lambda_sparsity}{Sparsity tuning parameter.}
 
 \item{adaptive}{Logical indicator whether an adaptive lasso type of sparsity
-penalty should be used or not. Default is FALSE}
+penalty should be used or not. Default is FALSE.}
 
 \item{power_adaptive}{Power for the weights in the adaptive lasso type of
 sparsity penalty. Default is one.}
@@ -44,33 +42,30 @@ sparsity penalty. Default is one.}
 \item{W_sparsity}{An (\eqn{p}x\eqn{p})-matrix of weights for the sparsity
 penalty term. Only relevant if adaptive = TRUE}
 
-\item{rho}{Starting value for the LA-ADMM tuning parameter. Default is 10^2;
-will be locally adjusted via LA-ADMM}
+\item{rho}{Starting value for the LA-ADMM tuning parameter. Default is 0.01;
+will be locally adjusted via LA-ADMM.}
 
-\item{it_in}{Number of inner stages of the LA-ADMM algorithm. Default is 100}
+\item{it_in}{Number of inner stages of the LA-ADMM algorithm. If
+\code{refit = TRUE}, this can also be a vector of length 2, with the second
+element giving the number of inner stages of the LA-ADMM algorithm for
+refitting. The default is 100 for both.}
 
-\item{it_out}{Number of outer stages of the LA-ADMM algorithm. Default is 10}
+\item{it_out}{Number of outer stages of the LA-ADMM algorithm. If
+\code{refit = TRUE}, this can also be a vector of length 2, with the second
+element giving the number of outer stages of the LA-ADMM algorithm for
+refitting. The default is 10 for both.}
 
-\item{refitting}{Logical indicator whether refitting subject to sparsity and
+\item{refit}{Logical indicator whether refitting subject to sparsity and
 aggregation constraints is done or not. The default is \code{TRUE}.}
-
-\item{it_in_refit}{Number of inner stages of the LA-ADMM algorithm for
-re-fitting (Only relevant if \code{refitting = TRUE}). Default is 100}
-
-\item{it_out_refit}{Number of outer stages of the LA-ADMM algorithm for
-re-fitting (Only relevant if \code{refitting = TRUE}). Default is 10}
 }
 \value{
 A list with the following components:
-\item{omega_full}{Estimated (\eqn{p}x\eqn{p}) precision matrix}
-\item{cluster}{Numeric vector indicating the cluster groups for each of the
-\eqn{p} original variables}
-\item{sparsity}{The (\eqn{p}x\eqn{p} matrix indicating the sparsity pattern
-in Omega (1=non-zero, 0=zero))}
-\item{fit}{Fitted object from LA_ADMM_taglasso_export cpp function, for
-internal use now}
-\item{refit}{Fitted object from refit_LA_ADMM_export cpp function, for
-internal use now}
+\item{estimate}{Fitted object from LA_ADMM_taglasso_export cpp function, for
+internal use now.}
+\item{estimate_refit}{Fitted object from refit_LA_ADMM_export cpp function,
+for internal use now.}
+\item{clusters}{Numeric vector indicating the cluster groups for each of the
+\eqn{p} original variables.}
 }
 \description{
 Compute the tree-aggregated graphical lasso (tag-lasso) estimator of the
@@ -101,11 +96,11 @@ A <- cbind(
 
 # Estimate the precision matrix for fixed values of the
 # aggregation and sparsity parameters
-fit <- taglasso(X, A, lambda1 = 0.2, lambda2 = 0.1)
+fit <- taglasso(X, A, lambda_cluster = 0.2, lambda_sparsity = 0.1)
 
 # Extract precision matrix and cluster membership
-round(fit$omega_full, digits = 5)
-fit$cluster
+round(get_precision(fit), digits = 3)
+get_clusters(fit)
 
 }
 \references{
@@ -117,5 +112,5 @@ https://jmlr.org/papers/v23/21-0105.html
 \code{\link{cv_taglasso}()}
 }
 \author{
-Ines Wilms and Jacob Bien, minor modifications by Andreas Alfons
+Ines Wilms and Jacob Bien, modifications by Andreas Alfons
 }

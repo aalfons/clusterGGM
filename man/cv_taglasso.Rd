@@ -8,10 +8,10 @@ cv_taglasso(X, A, lambda1, lambda2, folds, ...)
 }
 \arguments{
 \item{X}{An (\eqn{n}x\eqn{p})-matrix of \eqn{p} variables and \eqn{n}
-observations}
+observations.}
 
 \item{A}{An (\eqn{p}x\eqn{|T|})- binary matrix incorporating the tree-based
-aggregation structure}
+aggregation structure.}
 
 \item{lambda1}{a numeric vector of candidate values for the aggregation
 parameter.}

@@ -381,20 +381,27 @@ Rcpp::List LA_ADMM_taglasso_export(const int& it_out, const int& it_in, const ar
 
   // Remark: We don't need to return everything for final version, but can be useful now
   Rcpp::List results=Rcpp::List::create(
-    Rcpp::Named("omega") = ADMMout.omega,
-    Rcpp::Named("gamma") = ADMMout.gamma,
-    Rcpp::Named("om1") = ADMMout.om1,
-    Rcpp::Named("om2") = ADMMout.om2,
-    Rcpp::Named("om3") = ADMMout.om3,
-    Rcpp::Named("gam1") = ADMMout.gam1,
-    Rcpp::Named("gam2") = ADMMout.gam2,
-    Rcpp::Named("D") = ADMMout.D,
-    Rcpp::Named("u1") = ADMMout.u1,
-    Rcpp::Named("u2") = ADMMout.u2,
-    Rcpp::Named("u3") = ADMMout.u3,
-    Rcpp::Named("u4") = ADMMout.u4,
-    Rcpp::Named("u5") = ADMMout.u5,
-    Rcpp::Named("rho") = rhonew);
+    // Rcpp::Named("omega") = ADMMout.omega,
+    // Rcpp::Named("gamma") = ADMMout.gamma,
+    // Rcpp::Named("om1") = ADMMout.om1,
+    // Rcpp::Named("om2") = ADMMout.om2,
+    // Rcpp::Named("om3") = ADMMout.om3,
+    // Rcpp::Named("gam1") = ADMMout.gam1,
+    // Rcpp::Named("gam2") = ADMMout.gam2,
+    // Rcpp::Named("D") = ADMMout.D,
+    // Rcpp::Named("u1") = ADMMout.u1,
+    // Rcpp::Named("u2") = ADMMout.u2,
+    // Rcpp::Named("u3") = ADMMout.u3,
+    // Rcpp::Named("u4") = ADMMout.u4,
+    // Rcpp::Named("u5") = ADMMout.u5,
+    // Rcpp::Named("rho") = rhonew
+    Rcpp::Named("pd") = ADMMout.om1,
+    Rcpp::Named("cluster") = ADMMout.om2,
+    Rcpp::Named("sparsity") = ADMMout.om3,
+    Rcpp::Named("A") = A,
+    Rcpp::Named("Gamma") = ADMMout.gam1,
+    Rcpp::Named("D") = ADMMout.D
+  );
 
   return(results);
 }
@@ -618,21 +625,28 @@ Rcpp::List refit_LA_ADMM_export(const int& it_out, const int& it_in , const arma
   }
 
   Rcpp::List results=Rcpp::List::create(
-    Rcpp::Named("omega") = ADMMblockout_fit.omega,
-    Rcpp::Named("gamma") = ADMMblockout_fit.gamma,
-    Rcpp::Named("om1") = ADMMblockout_fit.om1,
-    Rcpp::Named("om2") = ADMMblockout_fit.om2,
-    Rcpp::Named("om3") = ADMMblockout_fit.om3,
-    Rcpp::Named("gam1") = ADMMblockout_fit.gam1,
-    Rcpp::Named("gam2") = ADMMblockout_fit.gam2,
-    Rcpp::Named("D") = ADMMblockout_fit.D,
-    Rcpp::Named("u1") = ADMMblockout_fit.u1,
-    Rcpp::Named("u2") = ADMMblockout_fit.u2,
-    Rcpp::Named("u3") = ADMMblockout_fit.u3,
-    Rcpp::Named("u4") = ADMMblockout_fit.u4,
-    Rcpp::Named("u5") = ADMMblockout_fit.u5,
-    Rcpp::Named("omP") = omP,
-    Rcpp::Named("rho") = rhonew);
+    // Rcpp::Named("omega") = ADMMblockout_fit.omega,
+    // Rcpp::Named("gamma") = ADMMblockout_fit.gamma,
+    // Rcpp::Named("om1") = ADMMblockout_fit.om1,
+    // Rcpp::Named("om2") = ADMMblockout_fit.om2,
+    // Rcpp::Named("om3") = ADMMblockout_fit.om3,
+    // Rcpp::Named("gam1") = ADMMblockout_fit.gam1,
+    // Rcpp::Named("gam2") = ADMMblockout_fit.gam2,
+    // Rcpp::Named("D") = ADMMblockout_fit.D,
+    // Rcpp::Named("u1") = ADMMblockout_fit.u1,
+    // Rcpp::Named("u2") = ADMMblockout_fit.u2,
+    // Rcpp::Named("u3") = ADMMblockout_fit.u3,
+    // Rcpp::Named("u4") = ADMMblockout_fit.u4,
+    // Rcpp::Named("u5") = ADMMblockout_fit.u5,
+    // Rcpp::Named("omP") = omP,
+    // Rcpp::Named("rho") = rhonew
+    Rcpp::Named("pd") = ADMMblockout_fit.om1,
+    Rcpp::Named("cluster") = ADMMblockout_fit.om2,
+    Rcpp::Named("sparsity") = ADMMblockout_fit.om3,
+    Rcpp::Named("A") = A,
+    Rcpp::Named("Gamma") = ADMMblockout_fit.gamma,
+    Rcpp::Named("D") = ADMMblockout_fit.D
+  );
 
   return(results);
 }

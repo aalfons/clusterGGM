@@ -147,6 +147,24 @@ get_precision.CGGM_CV <- function(object, which = NULL, ...)
 
 
 #' @rdname get_precision
+#' @method get_precision taglasso
+#' @export
+get_precision.taglasso <- function(object,
+                                   copy = c("pd", "cluster", "sparsity"),
+                                   refit = NULL, ...) {
+  # initializations
+  copy <- match.arg(copy)
+  if (is.null(refit)) {
+    # if the refitted solution exists, it is returned by default
+    refit <- object$inputs$refit
+  } else refit <- isTRUE(refit)
+  # extract precision matrix
+  if (refit) object$estimate_refit[[copy]]
+  else object$estimate[[copy]]
+}
+
+
+#' @rdname get_precision
 #' @export
 get_covariance <- function(object, ...) UseMethod("get_covariance")
 
@@ -175,6 +193,16 @@ get_covariance.CGGM_CV <- function(object, which = NULL, ...)
   }
 
   return(get_covariance(selected$object, index = selected$index))
+}
+
+
+#' @rdname get_precision
+#' @method get_covariance taglasso
+#' @export
+get_covariance.taglasso <- function(object, refit = NULL, ...) {
+  # always take the positive definite copy so that inversion is guaranteed
+  precision <- get_precision.taglasso(object, copy = "pd", refit = refit)
+  solve(precision)
 }
 
 
@@ -252,3 +280,9 @@ get_clusters.CGGM_CV <- function(object, which = NULL, ...)
 
   return(get_clusters(selected$object, index = selected$index))
 }
+
+
+#' @rdname get_clusters
+#' @method get_clusters taglasso
+#' @export
+get_clusters.taglasso <- function(object, ...) object$clusters

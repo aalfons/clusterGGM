@@ -4,45 +4,47 @@
 #' precision matrix for fixed values of the tuning parameters.
 #'
 #' @param X An (\eqn{n}x\eqn{p})-matrix of \eqn{p} variables and \eqn{n}
-#' observations
+#' observations.
 #' @param A An (\eqn{p}x\eqn{|T|})- binary matrix incorporating the tree-based
-#' aggregation structure
+#' aggregation structure.
 #' @param pendiag Logical indicator whether or not to penalize the diagonal in
 #' Omega. The default is \code{FALSE} (no penalization of the diagonal)
-#' @param lambda1 Aggregation tuning parameter.
-#' @param lambda2 Sparsity tuning parameter.
+#' @param lambda_cluster Aggregation tuning parameter.
+#' @param lambda_sparsity Sparsity tuning parameter.
 #' @param adaptive Logical indicator whether an adaptive lasso type of sparsity
-#' penalty should be used or not. Default is FALSE
+#' penalty should be used or not. Default is FALSE.
 #' @param power_adaptive Power for the weights in the adaptive lasso type of
 #' sparsity penalty. Default is one.
 #' @param W_sparsity An (\eqn{p}x\eqn{p})-matrix of weights for the sparsity
 #' penalty term. Only relevant if adaptive = TRUE
-#' @param rho Starting value for the LA-ADMM tuning parameter. Default is 10^2;
-#' will be locally adjusted via LA-ADMM
-#' @param it_in Number of inner stages of the LA-ADMM algorithm. Default is 100
-#' @param it_out Number of outer stages of the LA-ADMM algorithm. Default is 10
-#' @param refitting Logical indicator whether refitting subject to sparsity and
+#' @param rho Starting value for the LA-ADMM tuning parameter. Default is 0.01;
+#' will be locally adjusted via LA-ADMM.
+#' @param it_in Number of inner stages of the LA-ADMM algorithm. If
+#' \code{refit = TRUE}, this can also be a vector of length 2, with the second
+#' element giving the number of inner stages of the LA-ADMM algorithm for
+#' refitting. The default is 100 for both.
+#' @param it_out Number of outer stages of the LA-ADMM algorithm. If
+#' \code{refit = TRUE}, this can also be a vector of length 2, with the second
+#' element giving the number of outer stages of the LA-ADMM algorithm for
+#' refitting. The default is 10 for both.
+#' @param refit Logical indicator whether refitting subject to sparsity and
 #' aggregation constraints is done or not. The default is \code{TRUE}.
-#' @param it_in_refit Number of inner stages of the LA-ADMM algorithm for
-#' re-fitting (Only relevant if \code{refitting = TRUE}). Default is 100
-#' @param it_out_refit Number of outer stages of the LA-ADMM algorithm for
-#' re-fitting (Only relevant if \code{refitting = TRUE}). Default is 10
 #'
 #' @return A list with the following components:
-#' \item{omega_full}{Estimated (\eqn{p}x\eqn{p}) precision matrix}
-#' \item{cluster}{Numeric vector indicating the cluster groups for each of the
-#' \eqn{p} original variables}
-#' \item{sparsity}{The (\eqn{p}x\eqn{p} matrix indicating the sparsity pattern
-#' in Omega (1=non-zero, 0=zero))}
-#' \item{fit}{Fitted object from LA_ADMM_taglasso_export cpp function, for
-#' internal use now}
-#' \item{refit}{Fitted object from refit_LA_ADMM_export cpp function, for
-#' internal use now}
+## \item{omega_full}{Estimated (\eqn{p}x\eqn{p}) precision matrix.}
+#' \item{estimate}{Fitted object from LA_ADMM_taglasso_export cpp function, for
+#' internal use now.}
+#' \item{estimate_refit}{Fitted object from refit_LA_ADMM_export cpp function,
+#' for internal use now.}
+#' \item{clusters}{Numeric vector indicating the cluster groups for each of the
+#' \eqn{p} original variables.}
+## \item{sparsity}{The \eqn{p}x\eqn{p} matrix indicating the sparsity pattern
+## in Omega (1=nonzero, 0=zero).}
 #'
 #' @note The function interface and output structure are still experimental and
 #' may change in the next version.
 #'
-#' @author Ines Wilms and Jacob Bien, minor modifications by Andreas Alfons
+#' @author Ines Wilms and Jacob Bien, modifications by Andreas Alfons
 #'
 #' @references
 #' I. Wilms and J. Bien (2022) Tree-based Node Aggregation in Sparse Graphical
@@ -72,20 +74,29 @@
 #'
 #' # Estimate the precision matrix for fixed values of the
 #' # aggregation and sparsity parameters
-#' fit <- taglasso(X, A, lambda1 = 0.2, lambda2 = 0.1)
+#' fit <- taglasso(X, A, lambda_cluster = 0.2, lambda_sparsity = 0.1)
 #'
 #' # Extract precision matrix and cluster membership
-#' round(fit$omega_full, digits = 5)
-#' fit$cluster
+#' round(get_precision(fit), digits = 3)
+#' get_clusters(fit)
 #'
 #' @importFrom stats cov
 #' @importFrom Rcpp evalCpp
 #' @useDynLib clusterGGM
 #' @export
-taglasso <- function(X, A, pendiag = FALSE, lambda1, lambda2, adaptive = FALSE,
-                     power_adaptive = 1, W_sparsity = NULL, rho = 10^-2,
-                     it_in = 100, it_out = 10, refitting = TRUE,
-                     it_in_refit = 100, it_out_refit = 10){
+taglasso <- function(X, A, pendiag = FALSE, lambda_cluster, lambda_sparsity,
+                     adaptive = FALSE, power_adaptive = 1, W_sparsity = NULL,
+                     rho = 0.01, it_in = 100, it_out = 10, refit = TRUE) {
+
+  ## Initializations
+  refit <- isTRUE(refit)
+  if (refit) {
+    it_in <- rep_len(it_in, length.out = 2)
+    it_out <- rep_len(it_out, length.out = 2)
+  } else {
+    it_in <- rep_len(it_in, length.out = 1)
+    it_out <- rep_len(it_out, length.out = 1)
+  }
 
   #### Preliminaries ####
   # Dimensions
@@ -109,64 +120,65 @@ taglasso <- function(X, A, pendiag = FALSE, lambda1, lambda2, adaptive = FALSE,
   A_precompute <- preliminaries_for_refit_in_R(A = A)
 
   #### tag-lasso ####
-  fit_taglasso <- LA_ADMM_taglasso_export(it_out = it_out, it_in = it_in ,
-                                          S = S, W_sparsity = W_sparsity,
-                                          A = A, Atilde = A_precompute$Atilde,
-                                          A_for_gamma = A_precompute$A_for_gamma,
-                                          A_for_B = A_precompute$A_for_B,
-                                          C = A_precompute$C,
-                                          C_for_D = A_precompute$C_for_D,
-                                          lambda1 = lambda1, lambda2 = lambda2,
-                                          rho = rho, pendiag = pendiag,
-                                          init_om = ominit, init_u1 = ominit,
-                                          init_u2 = ominit, init_u3 = ominit,
-                                          init_gam = gaminit, init_u4 = gaminit,
-                                          init_u5 = gaminit)
+  estimate <- LA_ADMM_taglasso_export(it_out = it_out[1], it_in = it_in[1],
+                                      S = S, W_sparsity = W_sparsity,
+                                      A = A, Atilde = A_precompute$Atilde,
+                                      A_for_gamma = A_precompute$A_for_gamma,
+                                      A_for_B = A_precompute$A_for_B,
+                                      C = A_precompute$C,
+                                      C_for_D = A_precompute$C_for_D,
+                                      lambda1 = lambda_cluster,
+                                      lambda2 = lambda_sparsity,
+                                      rho = rho, pendiag = pendiag,
+                                      init_om = ominit, init_u1 = ominit,
+                                      init_u2 = ominit, init_u3 = ominit,
+                                      init_gam = gaminit, init_u4 = gaminit,
+                                      init_u5 = gaminit)
 
   #### Level of aggregation and clusters ####
-  Z <- which(!apply(fit_taglasso$gam1, 1, function(U) all(U == 0)))
+  Z <- which(!apply(estimate$Gamma, 1, function(U) all(U == 0)))
   if(length(Z) == 0) {
-    Z <- nrow(fit_taglasso$gam1)
+    Z <- nrow(estimate$Gamma)
   }
   AZ <- A[, Z]
-  gam1_red <- fit_taglasso$gam1[Z, ]
+  gam1_red <- estimate$Gamma[Z, ]
   if(length(Z) == 1) {
     AZ <- matrix(AZ, p, 1)
     gam1_red <- matrix(gam1_red, 1, p)
   }
   unique_rows <- unique(AZ)
   K <- nrow(unique_rows)  # Number of nodes in aggregated network
-  cluster <- rep(NA, K)
+  clusters <- rep(NA, K)
   for(i in 1:K) {
     check <- apply(AZ, 1, unique_rows = unique_rows,
                    function(unique_rows, X) all(X == unique_rows[i, ]))
-    cluster[which(check)] <- i
+    clusters[which(check)] <- i
   }
-  names(cluster) <- colnames(X)
+  names(clusters) <- colnames(X)
 
   #### Level of sparsity ####
-  om_P <- (fit_taglasso$om3 != 0) * 1 # 1 if non-zero
+  om_P <- (estimate$sparsity != 0) * 1  # 1 if non-zero
   if(!pendiag) {
     diag(om_P) <- 1  # Diagonal elements are also estimated and are in D
   }
 
-  if(refitting) {
+  if(refit) {
     ##### Refit subject to aggregation and sparsity constraints of tag-lasso ####
     gaminit_refit <- matrix(0, ncol(AZ), nrow(AZ))
     prelims_refit <- preliminaries_for_refit_in_R(AZ)
-    refit <- refit_LA_ADMM_export(it_out = it_out_refit, it_in = it_in_refit,
-                                  S = S, A =  AZ, Atilde = prelims_refit$Atilde,
-                                  A_for_gamma = prelims_refit$A_for_gamma,
-                                  A_for_B = prelims_refit$A_for_B,
-                                  C = prelims_refit$C,
-                                  C_for_D = prelims_refit$C_for_D,
-                                  omP = om_P, rho = rho, init_om = ominit,
-                                  init_u1 = ominit, init_u2 = ominit,
-                                  init_u3 = ominit, init_gam = gaminit_refit,
-                                  init_u4 = gaminit_refit,
-                                  init_u5 = gaminit_refit)
+    estimate_refit <- refit_LA_ADMM_export(it_out = it_out[2], it_in = it_in[2],
+                                           S = S, A =  AZ, Atilde = prelims_refit$Atilde,
+                                           A_for_gamma = prelims_refit$A_for_gamma,
+                                           A_for_B = prelims_refit$A_for_B,
+                                           C = prelims_refit$C,
+                                           C_for_D = prelims_refit$C_for_D,
+                                           omP = om_P, rho = rho, init_om = ominit,
+                                           init_u1 = ominit, init_u2 = ominit,
+                                           init_u3 = ominit, init_gam = gaminit_refit,
+                                           init_u4 = gaminit_refit,
+                                           init_u5 = gaminit_refit)
 
-    omega_full <- refit$om1
+    # omega_full <- refit$om1
 
     # CODE TO RE-ORDER OMEGA TO BETTER VISUALIZE the CLUSTERS
     #### Full and Aggregated Precision Matrix  ####
@@ -177,8 +189,8 @@ taglasso <- function(X, A, pendiag = FALSE, lambda1, lambda2, adaptive = FALSE,
     # M <- matrix(0, p, K) # Membership matrix
     # rownames(M) <- colnames(X)
     # for(i.c in 1:K){
-    #   re_order <- c(re_order, which(cluster==i.c))
-    #   M[which(cluster==i.c), i.c] = 1
+    #   re_order <- c(re_order, which(clusters==i.c))
+    #   M[which(clusters==i.c), i.c] = 1
     # }
 
     # omega_block_re_order <- omega_block[re_order, re_order]
@@ -189,8 +201,8 @@ taglasso <- function(X, A, pendiag = FALSE, lambda1, lambda2, adaptive = FALSE,
     # # d_agg <- rep(NA, K)
     # for(i in 1:K){
     #   colnames(omega_block_re_order)[1+nbr_variables] <- counter
-    #   nbr_variables <- nbr_variables + length(which(sort(cluster)==i))
-    #   # d_agg[i] <- mean(d[which(sort(cluster)==i)])
+    #   nbr_variables <- nbr_variables + length(which(sort(clusters)==i))
+    #   # d_agg[i] <- mean(d[which(sort(clusters)==i)])
     #   counter = counter + 1
     # }
     # om_hat_full <- round(omega_block_re_order, 2) + diag(d[re_order])
@@ -198,12 +210,22 @@ taglasso <- function(X, A, pendiag = FALSE, lambda1, lambda2, adaptive = FALSE,
     # colnames(om_hat_full) <- colnames(omega_block_re_order)
 
   } else {
-    omega_full <- fit_taglasso$om1
-    refit <- NULL
+    # omega_full <- estimate$om1
+    estimate_refit <- NULL
   }
 
-  out <- list("omega_full" = omega_full, "cluster" = cluster, "sparsity" = om_P,
-              "fit" = fit_taglasso, "refit" = refit)
+  # Construct and return object
+  inputs <- list(
+    lambda_cluster = lambda_cluster, lambda_sparsity = lambda_sparsity,
+    rho = rho, it_in = it_in, it_out = it_out, refit = refit
+  )
+  out <- list(
+    "estimate" = estimate, "estimate_refit" = estimate_refit,
+    "clusters" = clusters, n_clusters = K, inputs = inputs
+  )
+  class(out) <- "taglasso"
+  out
+
 }
 
 
