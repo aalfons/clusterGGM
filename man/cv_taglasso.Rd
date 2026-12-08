@@ -4,7 +4,7 @@
 \alias{cv_taglasso}
 \title{Cross-Validation for the Tree-Aggregated Graphical Lasso}
 \usage{
-cv_taglasso(X, A, lambda1, lambda2, folds, ...)
+cv_taglasso(X, A, lambda_cluster, lambda_sparsity, folds, ...)
 }
 \arguments{
 \item{X}{An (\eqn{n}x\eqn{p})-matrix of \eqn{p} variables and \eqn{n}
@@ -13,11 +13,11 @@ observations.}
 \item{A}{An (\eqn{p}x\eqn{|T|})- binary matrix incorporating the tree-based
 aggregation structure.}
 
-\item{lambda1}{a numeric vector of candidate values for the aggregation
-parameter.}
+\item{lambda_cluster}{a numeric vector of candidate values for the
+aggregation parameter.}
 
-\item{lambda2}{a numeric vector of candidate values for the sparsity
-parameter.}
+\item{lambda_sparsity}{a numeric vector of candidate values for the
+sparsity parameter.}
 
 \item{folds}{a list of indices giving the blocks of observations to be
 folded into training and test data during cross-validation, as returned by
@@ -30,16 +30,16 @@ folded into training and test data during cross-validation, as returned by
 A list with the following components:
 \item{scores}{A data frame containing the values of the tuning parameters
 and the corresponding cross-validation scores.}
-\item{lambda1_opt}{The optimal value of the aggregation parameter.}
-\item{lambda2_opt}{The optimal value of the sparsity parameter.}
+\item{lambda_cluster_opt}{The optimal value of the aggregation parameter.}
+\item{lambda_sparsity_opt}{The optimal value of the sparsity parameter.}
 \item{score_opt}{The cross-validation score of the optimal combination of
 tuning parameters.}
 }
 \description{
-Perform cross-validation to tune the aggregation parameter \code{lambda1}
-and the sparsity parameter \code{lambda2} of the tree-aggregated graphical
-lasso (tag-lasso) estimator of the precision matrix. The scoring metric is
-the negative log-likelihood (lower is better).
+Perform cross-validation to tune the aggregation parameter
+\code{lambda_cluster} and the sparsity parameter \code{lambda_sparsity} of
+the tree-aggregated graphical lasso (tag-lasso) estimator of the precision
+matrix. The scoring metric is the negative log-likelihood (lower is better).
 }
 \note{
 The function interface and output structure are still experimental and
@@ -65,18 +65,18 @@ A <- cbind(
 )
 
 # Perform cross-validation
-fit_cv <- cv_taglasso(X, A, lambda1 = seq(0, 0.3, by = 0.1),
-                      lambda2 = seq(0, 0.3, by = 0.1),
+fit_cv <- cv_taglasso(X, A, lambda_cluster = seq(0, 0.3, by = 0.1),
+                      lambda_sparsity = seq(0, 0.3, by = 0.1),
                       folds = cv_folds(nrow(X), 5))
 
 # Estimate the precision matrix for fixed values of the
 # aggregation and sparsity parameters
-fit <- taglasso(X, A, lambda1 = fit_cv$lambda1_opt,
-                lambda2 = fit_cv$lambda2_opt)
+fit <- taglasso(X, A, lambda_cluster = fit_cv$lambda_cluster_opt,
+                lambda_sparsity = fit_cv$lambda_sparsity_opt)
 
 # Extract precision matrix and cluster membership
-round(fit$omega_full, digits = 5)
-fit$cluster
+round(get_precision(fit), digits = 3)
+get_clusters(fit)
 
 }
 \references{

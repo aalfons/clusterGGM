@@ -1,15 +1,10 @@
 
 # Function to evaluate tag-lasso on cross-validation folds
-evaluate_taglasso <- function(X, A, lambda1, lambda2, folds, ...) {
-
-  # initializations
-  K <- length(folds)
-  score <- 0
+evaluate_taglasso <- function(X, A, lambda_cluster, lambda_sparsity, folds,
+                              ...) {
 
   # compute score in hold-out samples
-  for (k in seq_len(K)) {
-    # indices of hold-out sample
-    i <- folds[[k]]
+  scores <- sapply(folds, function(i) {
 
     # split data into estimation and hold-out sample
     X_estimation <- X[-i, , drop = FALSE]
@@ -20,15 +15,18 @@ evaluate_taglasso <- function(X, A, lambda1, lambda2, folds, ...) {
     S_holdout <- cov(X_holdout)
 
     # fit method on the estimation sample
-    fit <- taglasso(X_estimation, A, lambda1 = lambda1, lambda2 = lambda2, ...)
+    fit <- taglasso(X_estimation, A, lambda_cluster = lambda_cluster,
+                    lambda_sparsity = lambda_sparsity, ...)
 
     # compute score on hold-out sample
-    score <- score + .neg_log_likelihood(S_holdout, fit$omega_full)
+    .neg_log_likelihood(S_holdout, get_precision(fit))
 
-  }
+  })
 
-  # return average score over the hold-out samples
-  score / K
+  # compute weighted average of scores on hold-out samples
+  fold_weights <- sapply(folds, length)
+  fold_weights <- fold_weights / sum(fold_weights)
+  crossprod(fold_weights, scores)
 
 }
 
@@ -36,16 +34,16 @@ evaluate_taglasso <- function(X, A, lambda1, lambda2, folds, ...) {
 ## Function to select the optimal tuning parameters for taglasso
 #' Cross-Validation for the Tree-Aggregated Graphical Lasso
 #'
-#' Perform cross-validation to tune the aggregation parameter \code{lambda1}
-#' and the sparsity parameter \code{lambda2} of the tree-aggregated graphical
-#' lasso (tag-lasso) estimator of the precision matrix. The scoring metric is
-#' the negative log-likelihood (lower is better).
+#' Perform cross-validation to tune the aggregation parameter
+#' \code{lambda_cluster} and the sparsity parameter \code{lambda_sparsity} of
+#' the tree-aggregated graphical lasso (tag-lasso) estimator of the precision
+#' matrix. The scoring metric is the negative log-likelihood (lower is better).
 #'
 #' @inheritParams taglasso
-#' @param lambda1  a numeric vector of candidate values for the aggregation
-#' parameter.
-#' @param lambda2 a numeric vector of candidate values for the sparsity
-#' parameter.
+#' @param lambda_cluster  a numeric vector of candidate values for the
+#' aggregation parameter.
+#' @param lambda_sparsity a numeric vector of candidate values for the
+#' sparsity parameter.
 #' @param folds  a list of indices giving the blocks of observations to be
 #' folded into training and test data during cross-validation, as returned by
 #' \code{\link{cv_folds}()}.
@@ -55,8 +53,8 @@ evaluate_taglasso <- function(X, A, lambda1, lambda2, folds, ...) {
 #' @return A list with the following components:
 #' \item{scores}{A data frame containing the values of the tuning parameters
 #' and the corresponding cross-validation scores.}
-#' \item{lambda1_opt}{The optimal value of the aggregation parameter.}
-#' \item{lambda2_opt}{The optimal value of the sparsity parameter.}
+#' \item{lambda_cluster_opt}{The optimal value of the aggregation parameter.}
+#' \item{lambda_sparsity_opt}{The optimal value of the sparsity parameter.}
 #' \item{score_opt}{The cross-validation score of the optimal combination of
 #' tuning parameters.}
 #'
@@ -92,38 +90,41 @@ evaluate_taglasso <- function(X, A, lambda1, lambda2, folds, ...) {
 #' )
 #'
 #' # Perform cross-validation
-#' fit_cv <- cv_taglasso(X, A, lambda1 = seq(0, 0.3, by = 0.1),
-#'                       lambda2 = seq(0, 0.3, by = 0.1),
+#' fit_cv <- cv_taglasso(X, A, lambda_cluster = seq(0, 0.3, by = 0.1),
+#'                       lambda_sparsity = seq(0, 0.3, by = 0.1),
 #'                       folds = cv_folds(nrow(X), 5))
 #'
 #' # Estimate the precision matrix for fixed values of the
 #' # aggregation and sparsity parameters
-#' fit <- taglasso(X, A, lambda1 = fit_cv$lambda1_opt,
-#'                 lambda2 = fit_cv$lambda2_opt)
+#' fit <- taglasso(X, A, lambda_cluster = fit_cv$lambda_cluster_opt,
+#'                 lambda_sparsity = fit_cv$lambda_sparsity_opt)
 #'
 #' # Extract precision matrix and cluster membership
-#' round(fit$omega_full, digits = 5)
-#' fit$cluster
+#' round(get_precision(fit), digits = 3)
+#' get_clusters(fit)
 #'
 #' @export
-cv_taglasso <- function(X, A, lambda1, lambda2, folds, ...) {
+cv_taglasso <- function(X, A, lambda_cluster, lambda_sparsity, folds, ...) {
 
   # define grid of hyperparameters
-  grid <- expand.grid(lambda1 = lambda1, lambda2 = lambda2)
+  grid <- expand.grid(lambda_cluster = lambda_cluster,
+                      lambda_sparsity = lambda_sparsity)
 
   # compute scores
-  scores <- mapply(function(lambda1, lambda2, ...) {
-    evaluate_taglasso(X, A, lambda1 = lambda1, lambda2 = lambda2,
+  scores <- mapply(function(lambda_cluster, lambda_sparsity, ...) {
+    evaluate_taglasso(X, A, lambda_cluster = lambda_cluster,
+                      lambda_sparsity = lambda_sparsity,
                       folds = folds, ...)
-  }, lambda1 = grid$lambda1, lambda2 = grid$lambda2, ...)
+  }, lambda_cluster = grid$lambda_cluster,
+  lambda_sparsity = grid$lambda_sparsity, ...)
 
   # Select best performing hyperparameters
   select <- which.min(scores)
-  lambda1_opt <- grid[select, 1]
-  lambda2_opt <- grid[select, 2]
+  lambda_cluster_opt <- grid[select, 1]
+  lambda_sparsity_opt <- grid[select, 2]
 
   # Return list of best performing hyperparameters
-  list(scores = cbind(grid, score = scores), lambda1_opt = lambda1_opt,
-       lambda2_opt = lambda2_opt, score_opt = scores[select])
+  list(scores = cbind(grid, score = scores), lambda_cluster_opt = lambda_cluster_opt,
+       lambda_sparsity_opt = lambda_sparsity_opt, score_opt = scores[select])
 
 }
