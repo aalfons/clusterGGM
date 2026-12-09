@@ -84,7 +84,7 @@ S <- cov(X)
 W_cpath <- clusterpath_weights(S, phi = 1, k = 2)
 
 # Compute the weight matrix for the lasso (sparsity) weights
-W_lasso <- lasso_weights(S)
+W_lasso <- sparsity_weights(S)
 
 # Set values to be used for the aggregation parameter
 lambdas <- seq(0, 0.2, by = 0.01)

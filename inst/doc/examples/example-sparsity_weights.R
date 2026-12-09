@@ -12,6 +12,5 @@ X <- mvtnorm::rmvnorm(n = 100, sigma = solve(Theta))
 # Estimate the covariance matrix
 S <- cov(X)
 
-# Compute the weight matrix for the lasso (sparsity) weights
-W_lasso <- lasso_weights(S)
-W_lasso
+# Compute the weight matrix for the sparsity weights
+sparsity_weights(S)

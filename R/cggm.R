@@ -9,8 +9,8 @@
 #' matrix, and \code{cggm_cov()} estimates the covariance matrix from the
 #' sample precision matrix. The weight matrices are computed from the inverse
 #' of the matrix that is supplied as well, so the same matrix should be passed
-#' to \code{\link{clusterpath_weights}()} and \code{\link{lasso_weights}()} as
-#' to the estimator.
+#' to \code{\link{clusterpath_weights}()} and \code{\link{sparsity_weights}()}
+#' as to the estimator.
 #'
 #' @param S The sample covariance matrix of the data.
 #' @param S_inv The sample precision matrix of the data, that is, the inverse
@@ -122,8 +122,10 @@
 #' Statistics}. doi:10.1080/10618600.2026.2653764.
 #'
 #' @seealso
-#' \code{\link{clusterpath_weights}()}, \code{\link{lasso_weights}()},
 #' \code{\link{cggm_cv}()}
+#'
+#' \code{\link{clusterpath_weights}()}, \code{\link{sparsity_weights}()}
+#'
 #'
 #' @example inst/doc/examples/example-cggm.R
 #'

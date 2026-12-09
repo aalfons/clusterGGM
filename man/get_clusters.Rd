@@ -60,7 +60,7 @@ S <- cov(X)
 W_cpath <- clusterpath_weights(S, phi = 1, k = 2)
 
 # Compute the weight matrix for the lasso (sparsity) weights
-W_lasso <- lasso_weights(S)
+W_lasso <- sparsity_weights(S)
 
 # Set values to be used for the aggregation parameter
 lambdas <- seq(0, 0.2, by = 0.01)
@@ -71,17 +71,11 @@ fit <- cggm(S, W_cpath = W_cpath, lambda_cpath = lambdas,
             W_lasso = W_lasso, lambda_lasso = 0.2,
             expand = TRUE)
 
-# Cluster membership for 2 clusters
-get_clusters(fit, index = fit$cluster_solution_index[2])
-
-
-# Apply the refitting step to the results, estimating the
-# precision matrix based on the clustering and sparsity
-# patterns but without additional shrinkage
-refit <- cggm_refit(fit)
+# The index of the first value for lambda for which there are 2 clusters
+keep <- fit$cluster_solution_index[2]
 
 # Cluster membership for 2 clusters
-get_clusters(refit, index = refit$cluster_solution_index[2])
+get_clusters(fit, index = keep)
 }
 \references{
 D.J.W. Touw, A. Alfons, P.J.F. Groenen and I. Wilms (2026) Clusterpath

@@ -31,8 +31,9 @@
 #' Statistics}. doi:10.1080/10618600.2026.2653764.
 #'
 #' @seealso
-#' \code{\link{lasso_weights}()}, \code{\link{cggm}()},
-#' \code{\link{cggm_cov}()}, \code{\link{cggm_cv}()}
+#' \code{\link{cggm}()}, \code{\link{cggm_cv}()}
+#'
+#' \code{\link{sparsity_weights}()}
 #'
 #' @example inst/doc/examples/example-clusterpath_weights.R
 #'

@@ -154,8 +154,8 @@ The algorithm estimates the inverse of the matrix that is supplied, so
 matrix, and \code{cggm_cov()} estimates the covariance matrix from the
 sample precision matrix. The weight matrices are computed from the inverse
 of the matrix that is supplied as well, so the same matrix should be passed
-to \code{\link{clusterpath_weights}()} and \code{\link{lasso_weights}()} as
-to the estimator.
+to \code{\link{clusterpath_weights}()} and \code{\link{sparsity_weights}()}
+as to the estimator.
 }
 \note{
 The function interface and output structure are still experimental and
@@ -182,7 +182,7 @@ S <- cov(X)
 W_cpath <- clusterpath_weights(S, phi = 1, k = 2)
 
 # Compute the weight matrix for the lasso (sparsity) weights
-W_lasso <- lasso_weights(S)
+W_lasso <- sparsity_weights(S)
 
 # Set values to be used for the aggregation parameter
 lambdas <- seq(0, 0.2, by = 0.01)
@@ -235,7 +235,7 @@ W_cpath <- clusterpath_weights(S_inv, phi = 1, k = 2)
 
 # Compute the weight matrix for the lasso (sparsity) weights.
 # The input is again the sample precision matrix.
-W_lasso <- lasso_weights(S_inv)
+W_lasso <- sparsity_weights(S_inv)
 
 # Set values to be used for the aggregation parameter
 lambdas <- seq(0, 0.2, by = 0.01)
@@ -257,8 +257,9 @@ Gaussian Graphical Modeling. \emph{Journal of Computational and Graphical
 Statistics}. doi:10.1080/10618600.2026.2653764.
 }
 \seealso{
-\code{\link{clusterpath_weights}()}, \code{\link{lasso_weights}()},
 \code{\link{cggm_cv}()}
+
+\code{\link{clusterpath_weights}()}, \code{\link{sparsity_weights}()}
 }
 \author{
 Daniel J.W. Touw, modifications by Andreas Alfons
