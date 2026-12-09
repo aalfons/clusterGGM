@@ -7,11 +7,8 @@
 taglasso(
   X,
   A,
-  pendiag = FALSE,
   lambda_cluster,
   lambda_sparsity,
-  adaptive = FALSE,
-  power_adaptive = 1,
   W_sparsity = NULL,
   rho = 0.01,
   it_in = 100,
@@ -26,18 +23,9 @@ observations.}
 \item{A}{An (\eqn{p}x\eqn{|T|})- binary matrix incorporating the tree-based
 aggregation structure.}
 
-\item{pendiag}{Logical indicator whether or not to penalize the diagonal in
-Omega. The default is \code{FALSE} (no penalization of the diagonal)}
-
 \item{lambda_cluster}{Aggregation tuning parameter.}
 
 \item{lambda_sparsity}{Sparsity tuning parameter.}
-
-\item{adaptive}{Logical indicator whether an adaptive lasso type of sparsity
-penalty should be used or not. Default is FALSE.}
-
-\item{power_adaptive}{Power for the weights in the adaptive lasso type of
-sparsity penalty. Default is one.}
 
 \item{W_sparsity}{An (\eqn{p}x\eqn{p})-matrix of weights for the sparsity
 penalty term. Only relevant if adaptive = TRUE}
@@ -57,6 +45,15 @@ refitting. The default is 10 for both.}
 
 \item{refit}{Logical indicator whether refitting subject to sparsity and
 aggregation constraints is done or not. The default is \code{TRUE}.}
+
+\item{pendiag}{Logical indicator whether or not to penalize the diagonal in
+Omega. The default is \code{FALSE} (no penalization of the diagonal)}
+
+\item{adaptive}{Logical indicator whether an adaptive lasso type of sparsity
+penalty should be used or not. Default is FALSE.}
+
+\item{power_adaptive}{Power for the weights in the adaptive lasso type of
+sparsity penalty. Default is one.}
 }
 \value{
 A list with the following components:

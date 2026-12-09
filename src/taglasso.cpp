@@ -95,14 +95,14 @@ double softelem(const double& a, const double& lambda){
   return(out);
 }
 
-arma::mat solve_omega_soft(const arma::mat& Omega, const arma::mat& U, const double& rho, const double& lambda,
-                           const bool& pendiag, const arma::mat& W_sparsity){
+arma::mat solve_omega_soft(const arma::mat& Omega, const arma::mat& U,
+                           const double& rho, const double& lambda,
+                           const arma::mat& W_sparsity) {
   // Input
   // Omega : matrix of dimension p times p
   // U : dual variable, matrix of dimension p times p
   // rho : parameter ADMM
   // lambda : regularization parameter for elementwise soft thresholding
-  // pendiag : logical, penalize diagonal or not
 
   // Function : Obtain estimate of Omega^(1) (4.1.1)
 
@@ -115,14 +115,10 @@ arma::mat solve_omega_soft(const arma::mat& Omega, const arma::mat& U, const dou
 
   arma::vec diago = zeros(p);
 
-  for(int ir=0; ir < p; ++ir ){
-    for(int ic=0; ic < p; ++ ic){
-      Omeganew(ir, ic) = softelem(soft_input(ir, ic), W_sparsity(ir, ic)*lambda/rho);
+  for(int ir = 0; ir < p; ++ir) {
+    for(int ic = 0; ic < p; ++ic) {
+      Omeganew(ir, ic) = softelem(soft_input(ir, ic), W_sparsity(ir, ic) * lambda / rho);
     }
-  }
-
-  if(!pendiag){
-    Omeganew.diag() = arma::diagvec(Omega - U/rho);
   }
 
   return(Omeganew);
@@ -227,12 +223,25 @@ sub_dog_out solve_DOG(const arma::mat& A, const arma::mat& Omega, const arma::ma
   return(dogout);
 }
 
-ADMM_block_out ADMM_taglasso_block(const arma::mat& S, const arma::mat& W_sparsity, const arma::mat& A, const arma::mat& Atilde, const arma::mat& A_for_gamma,
-                                   const arma::mat& A_for_B, const arma::mat& C, const arma::mat& C_for_D, const double& lambda1,
-                                   const double& lambda2, const double& rho, const bool& pendiag, const double& maxite,
-                                   const arma::mat& init_om, const arma::mat& init_u1, const arma::mat& init_u3,
-                                   const arma::mat& init_u4, const arma::mat& init_gam, const arma::mat& init_u2,
-                                   const arma::mat& init_u5){
+ADMM_block_out ADMM_taglasso_block(const arma::mat& S,
+                                   const arma::mat& W_sparsity,
+                                   const arma::mat& A,
+                                   const arma::mat& Atilde,
+                                   const arma::mat& A_for_gamma,
+                                   const arma::mat& A_for_B,
+                                   const arma::mat& C,
+                                   const arma::mat& C_for_D,
+                                   const double& lambda1,
+                                   const double& lambda2,
+                                   const double& rho,
+                                   const double& maxite,
+                                   const arma::mat& init_om,
+                                   const arma::mat& init_u1,
+                                   const arma::mat& init_u3,
+                                   const arma::mat& init_u4,
+                                   const arma::mat& init_gam,
+                                   const arma::mat& init_u2,
+                                   const arma::mat& init_u5) {
   // Input
   // S : sample covariance matrix of dimension p times p
   // W_sparsity : matrix of dimension p times p which contains the weights for the adaptive type of lasso sparsity penalty term
@@ -245,7 +254,6 @@ ADMM_block_out ADMM_taglasso_block(const arma::mat& S, const arma::mat& W_sparsi
   // lambda1 : scalar, regularization parameter lambda1||Gamma^(1)_r||_{2,1}
   // lambda2: scalar, regularization parameter lambda2||Omega||_1
   // rho : scalar, parameter ADMM
-  // pendiag : logical, penalize diagonal or not when solving for Omega^(1)
   // maxite : scalar, maximum number of iterations
   // init_om : matrix of dimension p times p, initialization of Omega
   // init_u1 : matrix of dimension p times p, initialization of dual variable U1 of Omega^(1)
@@ -284,7 +292,7 @@ ADMM_block_out ADMM_taglasso_block(const arma::mat& S, const arma::mat& W_sparsi
     om1 = refit_omega_ed_sym(S, omegaold, u1, rho); // output is a matrix of dimension p times p
 
     // Solve for Omega^(3): Soft-thresholding
-    om3 = solve_omega_soft(omegaold, u3, rho, lambda2, pendiag, W_sparsity); // output is a matrix of dimension p times p
+    om3 = solve_omega_soft(omegaold, u3, rho, lambda2, W_sparsity); // output is a matrix of dimension p times p
 
     // Solve for Gamma^(1) : Groupwise soft-thresholding -->*IW: THIS BECOMES THE NEW SUBPROBLEM*
     gam1 = solve_gamma_soft(gammaold, u4, rho, lambda1); // output is a matrix of dimension |T| times p
@@ -329,12 +337,26 @@ ADMM_block_out ADMM_taglasso_block(const arma::mat& S, const arma::mat& W_sparsi
 
 
 // [[Rcpp::export]]
-Rcpp::List LA_ADMM_taglasso_export(const int& it_out, const int& it_in, const arma::mat& S, const arma::mat& W_sparsity,  const arma::mat& A,
-                                   const arma::mat& Atilde, const arma::mat& A_for_gamma, const arma::mat& A_for_B,
-                                   const arma::mat& C, const arma::mat& C_for_D, const double& lambda1,
-                                   const double& lambda2, const double& rho, const bool& pendiag, const arma::mat& init_om,
-                                   const arma::mat& init_u1, const arma::mat& init_u2, const arma::mat& init_u3,
-                                   const arma::mat& init_gam, const arma::mat& init_u4, const arma::mat& init_u5){
+Rcpp::List LA_ADMM_taglasso_export(const int& it_out,
+                                   const int& it_in,
+                                   const arma::mat& S,
+                                   const arma::mat& W_sparsity,
+                                   const arma::mat& A,
+                                   const arma::mat& Atilde,
+                                   const arma::mat& A_for_gamma,
+                                   const arma::mat& A_for_B,
+                                   const arma::mat& C,
+                                   const arma::mat& C_for_D,
+                                   const double& lambda1,
+                                   const double& lambda2,
+                                   const double& rho,
+                                   const arma::mat& init_om,
+                                   const arma::mat& init_u1,
+                                   const arma::mat& init_u2,
+                                   const arma::mat& init_u3,
+                                   const arma::mat& init_gam,
+                                   const arma::mat& init_u4,
+                                   const arma::mat& init_u5) {
   // Input
   // it_out : scalar, T_stages of LA-ADMM algorithm
   // it_in : scalar, maximum number of iterations of (inner) ADMM algorithm
@@ -349,7 +371,6 @@ Rcpp::List LA_ADMM_taglasso_export(const int& it_out, const int& it_in, const ar
   // lambda1 : scalar, regularization parameter lambda1||Gamma^(1)_r||_{2,1}
   // lambda2: scalar, regularization parameter lambda2||Omega||_1
   // rho : scalar, parameter ADMM
-  // pendiag : logical, penalize diagonal or not when solving for Omega^(1)
   // init_om : matrix of dimension p times p, initialization of Omega
   // init_u1 : matrix of dimension p times p, initialization of dual variable U1 of Omega^(1)
   // init_u3 : matrix of dimension p times p, initialization of dual variable U3 of Omega^(3)
@@ -371,8 +392,10 @@ Rcpp::List LA_ADMM_taglasso_export(const int& it_out, const int& it_in, const ar
 
   for(int iout=0; iout < it_out; ++iout){
 
-    ADMMout = ADMM_taglasso_block(S, W_sparsity, A, Atilde, A_for_gamma, A_for_B, C, C_for_D, lambda1, lambda2, rhonew, pendiag, it_in,
-                                    in_om, init_u1, init_u3, init_u4, in_gam, init_u2, init_u5);
+    ADMMout = ADMM_taglasso_block(S, W_sparsity, A, Atilde, A_for_gamma,
+                                  A_for_B, C, C_for_D, lambda1, lambda2,
+                                  rhonew, it_in, in_om, init_u1, init_u3,
+                                  init_u4, in_gam, init_u2, init_u5);
     in_om  = ADMMout.omega;
     in_gam = ADMMout.gamma;
     rhonew = 2*rhoold;

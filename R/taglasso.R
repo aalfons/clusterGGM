@@ -84,19 +84,11 @@
 #' @importFrom Rcpp evalCpp
 #' @useDynLib clusterGGM
 #' @export
-taglasso <- function(X, A, pendiag = FALSE, lambda_cluster, lambda_sparsity,
-                     adaptive = FALSE, power_adaptive = 1, W_sparsity = NULL,
+taglasso <- function(X, A, #pendiag = FALSE,
+                     lambda_cluster, lambda_sparsity,
+                     # adaptive = FALSE, power_adaptive = 1,
+                     W_sparsity = NULL,
                      rho = 0.01, it_in = 100, it_out = 10, refit = TRUE) {
-
-  ## Initializations
-  refit <- isTRUE(refit)
-  if (refit) {
-    it_in <- rep_len(it_in, length.out = 2)
-    it_out <- rep_len(it_out, length.out = 2)
-  } else {
-    it_in <- rep_len(it_in, length.out = 1)
-    it_out <- rep_len(it_out, length.out = 1)
-  }
 
   #### Preliminaries ####
   # Dimensions
@@ -106,15 +98,28 @@ taglasso <- function(X, A, pendiag = FALSE, lambda_cluster, lambda_sparsity,
   ominit <- matrix(0, p, p)
   gaminit <- matrix(0, ncol(A), nrow(A))
 
-  if(is.null(W_sparsity) && adaptive) {
-    # Compute the weight matrix
-    W_sparsity = abs(1/solve(S))^power_adaptive
+  ## Other initializations
+  if (is.null(W_sparsity)) {
+    W_sparsity <- sparsity_weights(S, adaptive = FALSE, diagonal = FALSE)
+  }
+  refit <- isTRUE(refit)
+  if (refit) {
+    it_in <- rep_len(it_in, length.out = 2)
+    it_out <- rep_len(it_out, length.out = 2)
+  } else {
+    it_in <- rep_len(it_in, length.out = 1)
+    it_out <- rep_len(it_out, length.out = 1)
   }
 
-  if(!adaptive) {
-    # no weights if standard lasso type of penalty
-    W_sparsity <- matrix(1, p, p)
-  }
+  # if(is.null(W_sparsity) && adaptive) {
+  #   # Compute the weight matrix
+  #   W_sparsity = abs(1/solve(S))^power_adaptive
+  # }
+  #
+  # if(!adaptive) {
+  #   # no weights if standard lasso type of penalty
+  #   W_sparsity <- matrix(1, p, p)
+  # }
 
   #### Preliminaries for the A matrix ####
   A_precompute <- preliminaries_for_refit_in_R(A = A)
@@ -129,7 +134,7 @@ taglasso <- function(X, A, pendiag = FALSE, lambda_cluster, lambda_sparsity,
                                       C_for_D = A_precompute$C_for_D,
                                       lambda1 = lambda_cluster,
                                       lambda2 = lambda_sparsity,
-                                      rho = rho, pendiag = pendiag,
+                                      rho = rho, #pendiag = pendiag,
                                       init_om = ominit, init_u1 = ominit,
                                       init_u2 = ominit, init_u3 = ominit,
                                       init_gam = gaminit, init_u4 = gaminit,
@@ -158,9 +163,9 @@ taglasso <- function(X, A, pendiag = FALSE, lambda_cluster, lambda_sparsity,
 
   #### Level of sparsity ####
   om_P <- (estimate$sparsity != 0) * 1  # 1 if non-zero
-  if(!pendiag) {
-    diag(om_P) <- 1  # Diagonal elements are also estimated and are in D
-  }
+  # if(!pendiag) {
+  #   diag(om_P) <- 1  # Diagonal elements are also estimated and are in D
+  # }
 
   if(refit) {
     ##### Refit subject to aggregation and sparsity constraints of tag-lasso ####
