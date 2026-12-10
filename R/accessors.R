@@ -149,18 +149,17 @@ get_precision.CGGM_CV <- function(object, which = NULL, ...)
 #' @rdname get_precision
 #' @method get_precision taglasso
 #' @export
-get_precision.taglasso <- function(object,
+get_precision.taglasso <- function(object, estimate = NULL,
                                    copy = c("pd", "cluster", "sparsity"),
-                                   refit = NULL, ...) {
+                                   ...) {
   # initializations
-  copy <- match.arg(copy)
-  if (is.null(refit)) {
+  if (is.null(estimate)) {
     # if the refitted solution exists, it is returned by default
-    refit <- object$inputs$refit
-  } else refit <- isTRUE(refit)
+    estimate <- if (object$inputs$refit) "refit" else "fit"
+  } else estimate <- match.arg(estimate, choices = c("fit", "refit"))
+  copy <- match.arg(copy)
   # extract precision matrix
-  if (refit) object$estimate_refit[[copy]]
-  else object$estimate[[copy]]
+  object[[estimate]][[copy]]
 }
 
 

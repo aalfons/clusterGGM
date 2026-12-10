@@ -17,7 +17,12 @@ get_precision(object, ...)
 
 \method{get_precision}{CGGM_CV}(object, which = NULL, ...)
 
-\method{get_precision}{taglasso}(object, copy = c("pd", "cluster", "sparsity"), refit = NULL, ...)
+\method{get_precision}{taglasso}(
+  object,
+  estimate = NULL,
+  copy = c("pd", "cluster", "sparsity"),
+  ...
+)
 
 get_covariance(object, ...)
 

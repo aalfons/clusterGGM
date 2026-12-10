@@ -8,6 +8,7 @@
 sparsity_weights(
   S,
   adaptive = TRUE,
+  power = 1,
   max_weight = 200,
   diagonal = FALSE,
   scale_to_unit = TRUE
@@ -27,6 +28,9 @@ as to the estimator.}
 on the inverse of \code{S} (\code{TRUE}, the default) or unit weights equal
 to 1 (\code{FALSE}).}
 
+\item{power}{Numeric; the power to be used in case of adaptive weights
+(\code{adaptive = TRUE}).}
+
 \item{max_weight}{Numeric; the maximum weight to be used in case of
 adaptive weights (\code{adaptive = TRUE}). This improves numerical
 stability if some elements in the inverse of \code{S} are small in
@@ -34,10 +38,10 @@ magnitude. Note that the maximum weight is set before rescaling the
 weights (if \code{scale_to_unit = TRUE}).}
 
 \item{diagonal}{A logical indicating whether to calculate the weights in
-the diagonal in order to include the diagonal elements in the sparsity
-penalty (\code{TRUE}), or whether to set the weights in the diagonal to 0
-in order to exclude the diagonal elements from the sparsity penalty
-(\code{FALSE}, the default).}
+the diagonal so that diagonal elements are included in the sparsity penalty
+(\code{TRUE}), or whether to set the weights in the diagonal to 0 in order
+to exclude the diagonal elements from the sparsity penalty (\code{FALSE},
+the default).}
 
 \item{scale_to_unit}{A logical indicating whether to rescale adaptive
 weights (\code{adaptive = TRUE}) so that their sum is equal to the sum

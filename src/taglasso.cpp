@@ -336,6 +336,18 @@ ADMM_block_out ADMM_taglasso_block(const arma::mat& S,
 }
 
 
+// convert a diagonal matrix stored as a full arma::mat to an numeric vector
+// stored as Rcpp::NumericVector to get rid of dimension attribute while
+// creating only one copy of the diagonal elements
+Rcpp::NumericVector convert_diagmat(const arma::mat& D) {
+  arma::uword p = D.n_rows;
+  Rcpp::NumericVector d(p);
+  for (arma::uword i = 0; i < p; i++) {
+    d[i] = D.at(i, i);  // no bounds checks
+  }
+  return(d);
+}
+
 // [[Rcpp::export]]
 Rcpp::List LA_ADMM_taglasso_export(const int& it_out,
                                    const int& it_in,
@@ -423,7 +435,7 @@ Rcpp::List LA_ADMM_taglasso_export(const int& it_out,
     Rcpp::Named("sparsity") = ADMMout.om3,
     Rcpp::Named("A") = A,
     Rcpp::Named("Gamma") = ADMMout.gam1,
-    Rcpp::Named("D") = ADMMout.D
+    Rcpp::Named("D") = convert_diagmat(ADMMout.D)
   );
 
   return(results);
@@ -668,7 +680,7 @@ Rcpp::List refit_LA_ADMM_export(const int& it_out, const int& it_in , const arma
     Rcpp::Named("sparsity") = ADMMblockout_fit.om3,
     Rcpp::Named("A") = A,
     Rcpp::Named("Gamma") = ADMMblockout_fit.gamma,
-    Rcpp::Named("D") = ADMMblockout_fit.D
+    Rcpp::Named("D") = convert_diagmat(ADMMblockout_fit.D)
   );
 
   return(results);

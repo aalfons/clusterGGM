@@ -32,14 +32,15 @@
 #'
 #' @return A list with the following components:
 ## \item{omega_full}{Estimated (\eqn{p}x\eqn{p}) precision matrix.}
-#' \item{estimate}{Fitted object from LA_ADMM_taglasso_export cpp function, for
+#' \item{fit}{Fitted object from LA_ADMM_taglasso_export cpp function, for
 #' internal use now.}
-#' \item{estimate_refit}{Fitted object from refit_LA_ADMM_export cpp function,
+#' \item{refit}{Fitted object from refit_LA_ADMM_export cpp function,
 #' for internal use now.}
 #' \item{clusters}{Numeric vector indicating the cluster groups for each of the
 #' \eqn{p} original variables.}
 ## \item{sparsity}{The \eqn{p}x\eqn{p} matrix indicating the sparsity pattern
 ## in Omega (1=nonzero, 0=zero).}
+#' \item{inputs}{A list of the inputs of the function.}
 #'
 #' @note The function interface and output structure are still experimental and
 #' may change in the next version.
@@ -66,6 +67,9 @@
 #' )
 #' X <- mvtnorm::rmvnorm(n = 100, sigma = solve(Theta))
 #'
+#' # Estimate the covariance matrix
+#' S <- cov(X)
+#'
 #' # Realistic tree structure that contains the true solution
 #' A <- cbind(
 #'   diag(5), c(0, 1, 1, 0, 0), c(0, 0, 0, 1, 1),
@@ -74,17 +78,18 @@
 #'
 #' # Estimate the precision matrix for fixed values of the
 #' # aggregation and sparsity parameters
-#' fit <- taglasso(X, A, lambda_cluster = 0.2, lambda_sparsity = 0.1)
+#' fit <- taglasso(S, A, lambda_cluster = 0.2, lambda_sparsity = 0.1)
 #'
 #' # Extract precision matrix and cluster membership
 #' round(get_precision(fit), digits = 3)
 #' get_clusters(fit)
 #'
-#' @importFrom stats cov
+## @importFrom stats cov
 #' @importFrom Rcpp evalCpp
 #' @useDynLib clusterGGM
 #' @export
-taglasso <- function(X, A, #pendiag = FALSE,
+taglasso <- function(#X,
+                     S, A, #pendiag = FALSE,
                      lambda_cluster, lambda_sparsity,
                      # adaptive = FALSE, power_adaptive = 1,
                      W_sparsity = NULL,
@@ -92,9 +97,10 @@ taglasso <- function(X, A, #pendiag = FALSE,
 
   #### Preliminaries ####
   # Dimensions
-  p <- ncol(X)
-  n <- nrow(X)
-  S <- stats::cov(X)
+  # p <- ncol(X)
+  # n <- nrow(X)
+  # S <- stats::cov(X)
+  p <- nrow(S)
   ominit <- matrix(0, p, p)
   gaminit <- matrix(0, ncol(A), nrow(A))
 
@@ -222,10 +228,11 @@ taglasso <- function(X, A, #pendiag = FALSE,
   # Construct and return object
   inputs <- list(
     lambda_cluster = lambda_cluster, lambda_sparsity = lambda_sparsity,
-    rho = rho, it_in = it_in, it_out = it_out, refit = refit
+    W_sparsity = W_sparsity, rho = rho, it_in = it_in, it_out = it_out,
+    refit = refit
   )
   out <- list(
-    "estimate" = estimate, "estimate_refit" = estimate_refit,
+    "fit" = estimate, "refit" = estimate_refit,
     "clusters" = clusters, n_clusters = K, inputs = inputs
   )
   class(out) <- "taglasso"

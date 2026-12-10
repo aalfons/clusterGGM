@@ -17,16 +17,18 @@
 #' @param adaptive  A logical indicating whether to use adaptive weights based
 #' on the inverse of \code{S} (\code{TRUE}, the default) or unit weights equal
 #' to 1 (\code{FALSE}).
+#' @param power  Numeric; the power to be used in case of adaptive weights
+#' (\code{adaptive = TRUE}).
 #' @param max_weight  Numeric; the maximum weight to be used in case of
 #' adaptive weights (\code{adaptive = TRUE}). This improves numerical
 #' stability if some elements in the inverse of \code{S} are small in
 #' magnitude. Note that the maximum weight is set before rescaling the
 #' weights (if \code{scale_to_unit = TRUE}).
 #' @param diagonal  A logical indicating whether to calculate the weights in
-#' the diagonal in order to include the diagonal elements in the sparsity
-#' penalty (\code{TRUE}), or whether to set the weights in the diagonal to 0
-#' in order to exclude the diagonal elements from the sparsity penalty
-#' (\code{FALSE}, the default).
+#' the diagonal so that diagonal elements are included in the sparsity penalty
+#' (\code{TRUE}), or whether to set the weights in the diagonal to 0 in order
+#' to exclude the diagonal elements from the sparsity penalty (\code{FALSE},
+#' the default).
 #' @param scale_to_unit  A logical indicating whether to rescale adaptive
 #' weights (\code{adaptive = TRUE}) so that their sum is equal to the sum
 #' of unit weights.
@@ -57,7 +59,7 @@
 #'
 #' @export
 
-sparsity_weights <- function(S, adaptive = TRUE, max_weight = 200,
+sparsity_weights <- function(S, adaptive = TRUE, power = 1, max_weight = 200,
                              diagonal = FALSE, scale_to_unit = TRUE) {
 
   # Initial estimate of precision matrix
@@ -66,7 +68,7 @@ sparsity_weights <- function(S, adaptive = TRUE, max_weight = 200,
 
   # Compute weights
   if (adaptive) {
-    weights <- pmin(1 / abs(Theta), max_weight)
+    weights <- pmin((1 / abs(Theta))^power, max_weight)
   } else {
     weights <- matrix(1, nrow = p, ncol = p)
   }

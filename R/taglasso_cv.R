@@ -15,7 +15,8 @@ evaluate_taglasso <- function(X, A, lambda_cluster, lambda_sparsity, folds,
     S_holdout <- cov(X_holdout)
 
     # fit method on the estimation sample
-    fit <- taglasso(X_estimation, A, lambda_cluster = lambda_cluster,
+    # FIXME: sparsity weights need to be recomputed here
+    fit <- taglasso(S_estimation, A, lambda_cluster = lambda_cluster,
                     lambda_sparsity = lambda_sparsity, ...)
 
     # compute score on hold-out sample

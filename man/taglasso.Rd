@@ -5,7 +5,7 @@
 \title{Tree-Aggregated Graphical Lasso}
 \usage{
 taglasso(
-  X,
+  S,
   A,
   lambda_cluster,
   lambda_sparsity,
@@ -17,9 +17,6 @@ taglasso(
 )
 }
 \arguments{
-\item{X}{An (\eqn{n}x\eqn{p})-matrix of \eqn{p} variables and \eqn{n}
-observations.}
-
 \item{A}{An (\eqn{p}x\eqn{|T|})- binary matrix incorporating the tree-based
 aggregation structure.}
 
@@ -46,6 +43,9 @@ refitting. The default is 10 for both.}
 \item{refit}{Logical indicator whether refitting subject to sparsity and
 aggregation constraints is done or not. The default is \code{TRUE}.}
 
+\item{X}{An (\eqn{n}x\eqn{p})-matrix of \eqn{p} variables and \eqn{n}
+observations.}
+
 \item{pendiag}{Logical indicator whether or not to penalize the diagonal in
 Omega. The default is \code{FALSE} (no penalization of the diagonal)}
 
@@ -57,12 +57,13 @@ sparsity penalty. Default is one.}
 }
 \value{
 A list with the following components:
-\item{estimate}{Fitted object from LA_ADMM_taglasso_export cpp function, for
+\item{fit}{Fitted object from LA_ADMM_taglasso_export cpp function, for
 internal use now.}
-\item{estimate_refit}{Fitted object from refit_LA_ADMM_export cpp function,
+\item{refit}{Fitted object from refit_LA_ADMM_export cpp function,
 for internal use now.}
 \item{clusters}{Numeric vector indicating the cluster groups for each of the
 \eqn{p} original variables.}
+\item{inputs}{A list of the inputs of the function.}
 }
 \description{
 Compute the tree-aggregated graphical lasso (tag-lasso) estimator of the
@@ -85,6 +86,9 @@ Theta <- matrix(
 )
 X <- mvtnorm::rmvnorm(n = 100, sigma = solve(Theta))
 
+# Estimate the covariance matrix
+S <- cov(X)
+
 # Realistic tree structure that contains the true solution
 A <- cbind(
   diag(5), c(0, 1, 1, 0, 0), c(0, 0, 0, 1, 1),
@@ -93,7 +97,7 @@ A <- cbind(
 
 # Estimate the precision matrix for fixed values of the
 # aggregation and sparsity parameters
-fit <- taglasso(X, A, lambda_cluster = 0.2, lambda_sparsity = 0.1)
+fit <- taglasso(S, A, lambda_cluster = 0.2, lambda_sparsity = 0.1)
 
 # Extract precision matrix and cluster membership
 round(get_precision(fit), digits = 3)
