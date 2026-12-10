@@ -164,6 +164,23 @@ get_precision.taglasso <- function(object, estimate = NULL,
 
 
 #' @rdname get_precision
+#' @method get_precision taglasso_cv
+#' @export
+get_precision.taglasso_cv <- function(object, estimate = NULL,
+                                      copy = c("pd", "cluster", "sparsity"),
+                                      ...) {
+  # initializations
+  if (is.null(estimate)) {
+    # if the refitted solution exists, it is returned by default
+    estimate <- if (object$inputs$refit) "refit" else "fit"
+  } else estimate <- match.arg(estimate, choices = c("fit", "refit"))
+  copy <- match.arg(copy)
+  # extract precision matrix
+  object[[estimate]]$final[[estimate]][[copy]]
+}
+
+
+#' @rdname get_precision
 #' @export
 get_covariance <- function(object, ...) UseMethod("get_covariance")
 
@@ -200,7 +217,17 @@ get_covariance.CGGM_CV <- function(object, which = NULL, ...)
 #' @export
 get_covariance.taglasso <- function(object, refit = NULL, ...) {
   # always take the positive definite copy so that inversion is guaranteed
-  precision <- get_precision.taglasso(object, copy = "pd", refit = refit)
+  precision <- get_precision(object, copy = "pd", refit = refit)
+  solve(precision)
+}
+
+
+#' @rdname get_precision
+#' @method get_covariance taglasso_cv
+#' @export
+get_covariance.taglasso_cv <- function(object, refit = NULL, ...) {
+  # always take the positive definite copy so that inversion is guaranteed
+  precision <- get_precision(object, copy = "pd", refit = refit)
   solve(precision)
 }
 
@@ -285,3 +312,17 @@ get_clusters.CGGM_CV <- function(object, which = NULL, ...)
 #' @method get_clusters taglasso
 #' @export
 get_clusters.taglasso <- function(object, ...) object$clusters
+
+
+#' @rdname get_clusters
+#' @method get_clusters taglasso_cv
+#' @export
+get_clusters.taglasso_cv <- function(object, estimate = NULL, ...) {
+  # initializations
+  if (is.null(estimate)) {
+    # if the refitted solution exists, it is returned by default
+    estimate <- if (object$inputs$refit) "refit" else "fit"
+  } else estimate <- match.arg(estimate, choices = c("fit", "refit"))
+  # extract clusters
+  object[[estimate]]$final$clusters
+}

@@ -1,10 +1,13 @@
 
 # Function to evaluate tag-lasso on cross-validation folds
 evaluate_taglasso <- function(X, A, lambda_cluster, lambda_sparsity, folds,
-                              ...) {
+                              fold_weights, estimates = "refit", ...) {
 
-  # compute score in hold-out samples
-  scores <- sapply(folds, function(i) {
+  # initializations
+  refit <- "refit" %in% estimates
+
+  # compute scores in hold-out samples
+  scores <- lapply(folds, function(i) {
 
     # split data into estimation and hold-out sample
     X_estimation <- X[-i, , drop = FALSE]
@@ -17,16 +20,18 @@ evaluate_taglasso <- function(X, A, lambda_cluster, lambda_sparsity, folds,
     # fit method on the estimation sample
     # FIXME: sparsity weights need to be recomputed here
     fit <- taglasso(S_estimation, A, lambda_cluster = lambda_cluster,
-                    lambda_sparsity = lambda_sparsity, ...)
+                    lambda_sparsity = lambda_sparsity, refit = refit,
+                    ...)
 
     # compute score on hold-out sample
-    .neg_log_likelihood(S_holdout, get_precision(fit))
+    sapply(estimates, function(estimate) {
+      .neg_log_likelihood(S_holdout, get_precision(fit, estimate = estimate))
+    })
 
   })
+  scores <- do.call(rbind, scores)
 
   # compute weighted average of scores on hold-out samples
-  fold_weights <- sapply(folds, length)
-  fold_weights <- fold_weights / sum(fold_weights)
   crossprod(fold_weights, scores)
 
 }
@@ -90,9 +95,12 @@ evaluate_taglasso <- function(X, A, lambda_cluster, lambda_sparsity, folds,
 #'   c(1, 1, 1, 0, 0), rep(1, 5)
 #' )
 #'
+#' # Define grid of tuning parameters
+#' lambda_grid <- expand.grid(lambda_cluster = seq(0, 0.3, by = 0.1),
+#'                            lambda_sparsity = seq(0, 0.3, by = 0.1))
+#'
 #' # Perform cross-validation
-#' fit_cv <- cv_taglasso(X, A, lambda_cluster = seq(0, 0.3, by = 0.1),
-#'                       lambda_sparsity = seq(0, 0.3, by = 0.1),
+#' fit_cv <- taglasso_cv(X, A, tune_grid = lambda_grid,
 #'                       folds = cv_folds(nrow(X), 5))
 #'
 #' # Estimate the precision matrix for fixed values of the
@@ -105,27 +113,88 @@ evaluate_taglasso <- function(X, A, lambda_cluster, lambda_sparsity, folds,
 #' get_clusters(fit)
 #'
 #' @export
-cv_taglasso <- function(X, A, lambda_cluster, lambda_sparsity, folds, ...) {
+taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL, fit = FALSE,
+                        refit = TRUE, ...) {
 
-  # define grid of hyperparameters
-  grid <- expand.grid(lambda_cluster = lambda_cluster,
-                      lambda_sparsity = lambda_sparsity)
+  # # check grid of hyperparameters
+  # tune_args <- names(tune_grid)
+  # indices_lambda <- pmatch(tune_args, c("lambda_cluster", "lambda_sparsity"),
+  #                          nomatch = 0, duplicates.ok = FALSE)
+  # if (indices_lambda[1] == 0)
+
+  # initializations
+  n <- nrow(X)
+  if (is.null(folds)) folds <- cv_folds(n, K = K)
+  fit <- isTRUE(fit)
+  refit <- isTRUE(refit)
+  if (!fit && !refit) stop("at least one of 'fit' and 'refit' must be TRUE")
+  estimates <- c(if (fit) "fit", if (refit) "refit")
+
+  # compute weights for cross-validation folds to be used for weighted average
+  fold_weights <- sapply(folds, length)
+  fold_weights <- fold_weights / sum(fold_weights)
 
   # compute scores
-  scores <- mapply(function(lambda_cluster, lambda_sparsity, ...) {
-    evaluate_taglasso(X, A, lambda_cluster = lambda_cluster,
-                      lambda_sparsity = lambda_sparsity,
-                      folds = folds, ...)
-  }, lambda_cluster = grid$lambda_cluster,
-  lambda_sparsity = grid$lambda_sparsity, ...)
+  scores_mat <- mapply(
+    function(lambda_cluster, lambda_sparsity, ...) {
+      evaluate_taglasso(X, A, lambda_cluster = lambda_cluster,
+                        lambda_sparsity = lambda_sparsity, folds = folds,
+                        fold_weights = fold_weights, estimates = estimates,
+                        ...)
+    },
+    lambda_cluster = tune_grid$lambda_cluster,
+    lambda_sparsity = tune_grid$lambda_sparsity,
+    ...,
+    SIMPLIFY = FALSE,
+    USE.NAMES = FALSE
+  )
+  scores_mat <- do.call(rbind, scores_mat)
 
-  # Select best performing hyperparameters
-  select <- which.min(scores)
-  lambda_cluster_opt <- grid[select, 1]
-  lambda_sparsity_opt <- grid[select, 2]
+  # loop over estimates and find optimal scores
+  out <- lapply(estimates, function(estimate) {
+    # extract scores for current estimate
+    scores <- scores_mat[, estimate]
+    # find optimal combination of hyperparameters
+    index_opt <- which.min(scores)
+    tune_opt <- tune_grid[index_opt, ]
+    # return as list
+    list(scores = scores, index_opt = index_opt, tune_opt = tune_opt)
+  })
+  names(out) <- estimates
 
-  # Return list of best performing hyperparameters
-  list(scores = cbind(grid, score = scores), lambda_cluster_opt = lambda_cluster_opt,
-       lambda_sparsity_opt = lambda_sparsity_opt, score_opt = scores[select])
+  # compute fit with optimal hyperparameters
+  S <- cov(X)
+  # FIXME: sparsity weights need to be recomputed here
+  if (fit && refit && out$fit$index_opt == out$refit$index_opt) {
+    # compute only one fit since the optimal hyperparameters are the same
+    out$fit$final <- taglasso(
+      S, A, lambda_cluster = out$fit$tune_opt$lambda_cluster,
+      lambda_sparsity = out$fit$tune_opt$lambda_sparsity,
+      refit = refit, ...
+    )
+    out$refit$final <- out$fit$final
+  } else {
+    # compute the fit with the corresponding optimal hyperparamters
+    if (fit) {
+      out$fit$final <- taglasso(
+        S, A, lambda_cluster = out$fit$tune_opt$lambda_cluster,
+        lambda_sparsity = out$fit$tune_opt$lambda_sparsity,
+        refit = refit, ...
+      )
+    }
+    if (refit) {
+      out$refit$final <- taglasso(
+        S, A, lambda_cluster = out$refit$tune_opt$lambda_cluster,
+        lambda_sparsity = out$refit$tune_opt$lambda_sparsity,
+        refit = refit, ...
+      )
+    }
+  }
+
+  # Finalize and return object
+  out$inputs <- list(tune_grid = tune_grid, folds = folds, fit = fit,
+                     refit = refit)
+  class(out) <- "taglasso_cv"
+  out
 
 }

@@ -5,10 +5,12 @@
 \alias{get_precision.CGGM}
 \alias{get_precision.CGGM_CV}
 \alias{get_precision.taglasso}
+\alias{get_precision.taglasso_cv}
 \alias{get_covariance}
 \alias{get_covariance.CGGM}
 \alias{get_covariance.CGGM_CV}
 \alias{get_covariance.taglasso}
+\alias{get_covariance.taglasso_cv}
 \title{Extract the Estimated Precision or Covariance Matrix}
 \usage{
 get_precision(object, ...)
@@ -24,6 +26,13 @@ get_precision(object, ...)
   ...
 )
 
+\method{get_precision}{taglasso_cv}(
+  object,
+  estimate = NULL,
+  copy = c("pd", "cluster", "sparsity"),
+  ...
+)
+
 get_covariance(object, ...)
 
 \method{get_covariance}{CGGM}(object, index, refit = NULL, ...)
@@ -31,6 +40,8 @@ get_covariance(object, ...)
 \method{get_covariance}{CGGM_CV}(object, which = NULL, ...)
 
 \method{get_covariance}{taglasso}(object, refit = NULL, ...)
+
+\method{get_covariance}{taglasso_cv}(object, refit = NULL, ...)
 }
 \arguments{
 \item{object}{an object from which to extract the precision or covariance

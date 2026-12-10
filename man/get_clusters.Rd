@@ -5,6 +5,7 @@
 \alias{get_clusters.CGGM}
 \alias{get_clusters.CGGM_CV}
 \alias{get_clusters.taglasso}
+\alias{get_clusters.taglasso_cv}
 \title{Extract the Cluster Assignment}
 \usage{
 get_clusters(object, ...)
@@ -14,6 +15,8 @@ get_clusters(object, ...)
 \method{get_clusters}{CGGM_CV}(object, which = NULL, ...)
 
 \method{get_clusters}{taglasso}(object, ...)
+
+\method{get_clusters}{taglasso_cv}(object, estimate = NULL, ...)
 }
 \arguments{
 \item{object}{an object from which to extract the cluster assignment.}
