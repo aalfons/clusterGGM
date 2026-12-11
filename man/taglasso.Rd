@@ -10,10 +10,10 @@ taglasso(
   lambda_cluster,
   lambda_sparsity,
   W_sparsity = NULL,
+  refit = TRUE,
   rho = 0.01,
   it_in = 100,
-  it_out = 10,
-  refit = TRUE
+  it_out = 10
 )
 }
 \arguments{
@@ -27,6 +27,9 @@ aggregation structure.}
 \item{W_sparsity}{An (\eqn{p}x\eqn{p})-matrix of weights for the sparsity
 penalty term. Only relevant if adaptive = TRUE}
 
+\item{refit}{Logical indicator whether refitting subject to sparsity and
+aggregation constraints is done or not. The default is \code{TRUE}.}
+
 \item{rho}{Starting value for the LA-ADMM tuning parameter. Default is 0.01;
 will be locally adjusted via LA-ADMM.}
 
@@ -39,9 +42,6 @@ refitting. The default is 100 for both.}
 \code{refit = TRUE}, this can also be a vector of length 2, with the second
 element giving the number of outer stages of the LA-ADMM algorithm for
 refitting. The default is 10 for both.}
-
-\item{refit}{Logical indicator whether refitting subject to sparsity and
-aggregation constraints is done or not. The default is \code{TRUE}.}
 
 \item{X}{An (\eqn{n}x\eqn{p})-matrix of \eqn{p} variables and \eqn{n}
 observations.}

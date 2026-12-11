@@ -1,27 +1,37 @@
+# Evaluate a function with some arguments passed directly and others as a list
+.evaluate_fun <- function(fun, ..., more_args = list()) {
+  args <- c(list(...), more_args)
+  do.call(fun, args)
+}
 
-# Function to evaluate tag-lasso on cross-validation folds
-evaluate_taglasso <- function(X, A, lambda_cluster, lambda_sparsity, folds,
-                              fold_weights, estimates = "refit", ...) {
+# Evaluate tag-lasso on cross-validation folds
+.evaluate_taglasso <- function(X, A, lambda_cluster, lambda_sparsity, folds,
+                               fold_weights, W_sparsity_fun = sparsity_weights,
+                               W_sparsity_args = list(adaptive = FALSE),
+                               estimates = "refit", ...) {
 
   # initializations
   refit <- "refit" %in% estimates
 
   # compute scores in hold-out samples
-  scores <- lapply(folds, function(i) {
+  scores <- lapply(folds, function(indices) {
 
     # split data into estimation and hold-out sample
-    X_estimation <- X[-i, , drop = FALSE]
-    X_holdout <- X[i, , drop = FALSE]
+    X_estimation <- X[-indices, , drop = FALSE]
+    X_holdout <- X[indices, , drop = FALSE]
 
     # compute covariance matrices on estimation and hold-out sample
     S_estimation <- cov(X_estimation)
     S_holdout <- cov(X_holdout)
 
+    # compute sparsity weights
+    W_sparsity <- .evaluate_fun(W_sparsity_fun, S_estimation,
+                                more_args = W_sparsity_args)
+
     # fit method on the estimation sample
-    # FIXME: sparsity weights need to be recomputed here
     fit <- taglasso(S_estimation, A, lambda_cluster = lambda_cluster,
-                    lambda_sparsity = lambda_sparsity, refit = refit,
-                    ...)
+                    lambda_sparsity = lambda_sparsity, W_sparsity = W_sparsity,
+                    refit = refit, ...)
 
     # compute score on hold-out sample
     sapply(estimates, function(estimate) {
@@ -100,27 +110,18 @@ evaluate_taglasso <- function(X, A, lambda_cluster, lambda_sparsity, folds,
 #'                            lambda_sparsity = seq(0, 0.3, by = 0.1))
 #'
 #' # Perform cross-validation
-#' fit_cv <- taglasso_cv(X, A, tune_grid = lambda_grid,
-#'                       folds = cv_folds(nrow(X), 5))
-#'
-#' # Estimate the precision matrix for fixed values of the
-#' # aggregation and sparsity parameters
-#' fit <- taglasso(X, A, lambda_cluster = fit_cv$lambda_cluster_opt,
-#'                 lambda_sparsity = fit_cv$lambda_sparsity_opt)
+#' fit_cv <- taglasso_cv(X, A, tune_grid = lambda_grid, K = 5,
+#'                       W_sparsity_args = list(adaptive = TRUE))
 #'
 #' # Extract precision matrix and cluster membership
-#' round(get_precision(fit), digits = 3)
-#' get_clusters(fit)
+#' round(get_precision(fit_cv), digits = 3)
+#' get_clusters(fit_cv)
 #'
 #' @export
-taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL, fit = FALSE,
-                        refit = TRUE, ...) {
-
-  # # check grid of hyperparameters
-  # tune_args <- names(tune_grid)
-  # indices_lambda <- pmatch(tune_args, c("lambda_cluster", "lambda_sparsity"),
-  #                          nomatch = 0, duplicates.ok = FALSE)
-  # if (indices_lambda[1] == 0)
+taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL,
+                        W_sparsity_fun = sparsity_weights,
+                        W_sparsity_args = list(adaptive = FALSE),
+                        fit = FALSE, refit = TRUE, ...) {
 
   # initializations
   n <- nrow(X)
@@ -130,24 +131,57 @@ taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL, fit = FALSE,
   if (!fit && !refit) stop("at least one of 'fit' and 'refit' must be TRUE")
   estimates <- c(if (fit) "fit", if (refit) "refit")
 
+  # expand names of hyperparameters
+  names_tune_grid <- names(tune_grid)
+  lambda_arg_names <- c("lambda_cluster", "lambda_sparsity")
+  W_sparsity_arg_names <- names(formals(W_sparsity_fun))[-1]
+  tune_arg_names <- c(lambda_arg_names, W_sparsity_arg_names)
+  indices_tune_grid <- pmatch(names_tune_grid, tune_arg_names, nomatch = 0,
+                              duplicates.ok = FALSE)
+  names(tune_grid) <- tune_arg_names[indices_tune_grid]
+  # if no aggregation parameter is supplied, set it to zero
+  if (all(indices_tune_grid != 1)) tune_grid[[lambda_arg_names[1]]] <- 0
+  # if no sparsity parameter is supplied, set it to zero
+  if (all(indices_tune_grid != 2)) tune_grid[[lambda_arg_names[2]]] <- 0
+  # update names of hyperparameters
+  names_tune_grid <- names(tune_grid)
+  # find names of hyperparameters for sparsity weights
+  names_tune_W_sparsity <- intersect(names_tune_grid, W_sparsity_arg_names)
+
+  # expand names of arguments for sparsity weights
+  names_W_sparsity_args <- names(W_sparsity_args)
+  indices_tune_grid <- pmatch(names_W_sparsity_args, W_sparsity_arg_names,
+                              nomatch = 0, duplicates.ok = FALSE)
+  names(W_sparsity_args) <- W_sparsity_arg_names[indices_tune_grid]
+  # keep only arguments that actually exist and that are not hyperparameters
+  keep <- setdiff(intersect(names_W_sparsity_args, W_sparsity_arg_names),
+                  names_tune_W_sparsity)
+  W_sparsity_args <- if (length(keep) == 0) list() else W_sparsity_args[keep]
+
   # compute weights for cross-validation folds to be used for weighted average
   fold_weights <- sapply(folds, length)
   fold_weights <- fold_weights / sum(fold_weights)
 
   # compute scores
-  scores_mat <- mapply(
-    function(lambda_cluster, lambda_sparsity, ...) {
-      evaluate_taglasso(X, A, lambda_cluster = lambda_cluster,
-                        lambda_sparsity = lambda_sparsity, folds = folds,
-                        fold_weights = fold_weights, estimates = estimates,
-                        ...)
-    },
-    lambda_cluster = tune_grid$lambda_cluster,
-    lambda_sparsity = tune_grid$lambda_sparsity,
-    ...,
-    SIMPLIFY = FALSE,
-    USE.NAMES = FALSE
-  )
+  n_tune_grid <- nrow(tune_grid)
+  scores_mat <- lapply(seq_len(n_tune_grid), function(i, ...) {
+    # extract aggregation and sparsity parameters
+    lambda_cluster_i <- tune_grid[i, "lambda_cluster"]
+    lambda_sparsity_i <- tune_grid[i, "lambda_sparsity"]
+    # add hyperparameters for sparsity weights to list of arguments
+    W_sparsity_args_i <- c(tune_grid[i, names_tune_W_sparsity, drop = FALSE],
+                           W_sparsity_args)
+    # call internal function to evaluate tag-lasso with current hyperparameters
+    .evaluate_taglasso(X, A,
+                       lambda_cluster = lambda_cluster_i,
+                       lambda_sparsity = lambda_sparsity_i,
+                       folds = folds,
+                       fold_weights = fold_weights,
+                       W_sparsity_fun = W_sparsity_fun,
+                       W_sparsity_args = W_sparsity_args_i,
+                       estimates = estimates,
+                       ...)
+  })
   scores_mat <- do.call(rbind, scores_mat)
 
   # loop over estimates and find optimal scores
@@ -164,25 +198,44 @@ taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL, fit = FALSE,
 
   # compute fit with optimal hyperparameters
   S <- cov(X)
-  # FIXME: sparsity weights need to be recomputed here
   if (fit && refit && out$fit$index_opt == out$refit$index_opt) {
+    # add hyperparameters for sparsity weights to list of arguments
+    W_sparsity_args_opt <- c(out$fit$tune_opt[, names_tune_W_sparsity, drop = FALSE],
+                             W_sparsity_args)
+    # obtain sparsity weights
+    W_sparsity <- .evaluate_fun(W_sparsity_fun, S,
+                                more_args = W_sparsity_args_opt)
     # compute only one fit since the optimal hyperparameters are the same
     out$fit$final <- taglasso(
       S, A, lambda_cluster = out$fit$tune_opt$lambda_cluster,
       lambda_sparsity = out$fit$tune_opt$lambda_sparsity,
-      refit = refit, ...
+      W_sparsity = W_sparsity, refit = refit, ...
     )
     out$refit$final <- out$fit$final
   } else {
-    # compute the fit with the corresponding optimal hyperparamters
+    # optimal hyperparameters are different for with and without refitting
     if (fit) {
+      # add hyperparameters for sparsity weights to list of arguments
+      W_sparsity_args_opt <- c(out$fit$tune_opt[, names_tune_W_sparsity, drop = FALSE],
+                               W_sparsity_args)
+      # obtain sparsity weights
+      W_sparsity <- .evaluate_fun(W_sparsity_fun, S,
+                                  more_args = W_sparsity_args_opt)
+      # compute tag-lasso with the optimal hyperparameters
       out$fit$final <- taglasso(
         S, A, lambda_cluster = out$fit$tune_opt$lambda_cluster,
         lambda_sparsity = out$fit$tune_opt$lambda_sparsity,
-        refit = refit, ...
+        W_sparsity = W_sparsity, refit = refit, ...
       )
     }
     if (refit) {
+      # add hyperparameters for sparsity weights to list of arguments
+      W_sparsity_args_opt <- c(out$refit$tune_opt[, names_tune_W_sparsity, drop = FALSE],
+                               W_sparsity_args)
+      # obtain sparsity weights
+      W_sparsity <- .evaluate_fun(W_sparsity_fun, S,
+                                  more_args = W_sparsity_args_opt)
+      # compute tag-lasso with the optimal hyperparameters
       out$refit$final <- taglasso(
         S, A, lambda_cluster = out$refit$tune_opt$lambda_cluster,
         lambda_sparsity = out$refit$tune_opt$lambda_sparsity,
@@ -192,8 +245,10 @@ taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL, fit = FALSE,
   }
 
   # Finalize and return object
-  out$inputs <- list(tune_grid = tune_grid, folds = folds, fit = fit,
-                     refit = refit)
+  out$inputs <- list(tune_grid = tune_grid, folds = folds,
+                     W_sparsity_fun = W_sparsity_fun,
+                     W_sparsity_args = W_sparsity_args,
+                     fit = fit, refit = refit)
   class(out) <- "taglasso_cv"
   out
 

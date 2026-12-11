@@ -92,8 +92,8 @@ taglasso <- function(#X,
                      S, A, #pendiag = FALSE,
                      lambda_cluster, lambda_sparsity,
                      # adaptive = FALSE, power_adaptive = 1,
-                     W_sparsity = NULL,
-                     rho = 0.01, it_in = 100, it_out = 10, refit = TRUE) {
+                     W_sparsity = NULL, refit = TRUE,
+                     rho = 0.01, it_in = 100, it_out = 10) {
 
   #### Preliminaries ####
   # Dimensions

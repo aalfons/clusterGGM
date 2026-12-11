@@ -10,6 +10,8 @@ taglasso_cv(
   tune_grid,
   K = 5,
   folds = NULL,
+  W_sparsity_fun = sparsity_weights,
+  W_sparsity_args = list(adaptive = FALSE),
   fit = FALSE,
   refit = TRUE,
   ...
@@ -81,17 +83,12 @@ lambda_grid <- expand.grid(lambda_cluster = seq(0, 0.3, by = 0.1),
                            lambda_sparsity = seq(0, 0.3, by = 0.1))
 
 # Perform cross-validation
-fit_cv <- taglasso_cv(X, A, tune_grid = lambda_grid,
-                      folds = cv_folds(nrow(X), 5))
-
-# Estimate the precision matrix for fixed values of the
-# aggregation and sparsity parameters
-fit <- taglasso(X, A, lambda_cluster = fit_cv$lambda_cluster_opt,
-                lambda_sparsity = fit_cv$lambda_sparsity_opt)
+fit_cv <- taglasso_cv(X, A, tune_grid = lambda_grid, K = 5,
+                      W_sparsity_args = list(adaptive = TRUE))
 
 # Extract precision matrix and cluster membership
-round(get_precision(fit), digits = 3)
-get_clusters(fit)
+round(get_precision(fit_cv), digits = 3)
+get_clusters(fit_cv)
 
 }
 \references{
