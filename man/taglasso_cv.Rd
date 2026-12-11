@@ -10,6 +10,8 @@ taglasso_cv(
   tune_grid,
   K = 5,
   folds = NULL,
+  cov_fun = cov,
+  cov_args = list(),
   W_sparsity_fun = sparsity_weights,
   W_sparsity_args = list(adaptive = FALSE),
   fit = FALSE,
