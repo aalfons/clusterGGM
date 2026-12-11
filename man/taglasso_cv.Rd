@@ -20,18 +20,15 @@ taglasso_cv(
 )
 }
 \arguments{
-\item{X}{An (\eqn{n}x\eqn{p})-matrix of \eqn{p} variables and \eqn{n}
-observations.}
-
-\item{A}{An (\eqn{p}x\eqn{|T|})- binary matrix incorporating the tree-based
-aggregation structure.}
+\item{A}{A binary (\eqn{p \times |T|}{p x |T|})-dimensional matrix
+representing an a-priori known aggregation tree \eqn{T}.}
 
 \item{folds}{a list of indices giving the blocks of observations to be
 folded into training and test data during cross-validation, as returned by
 \code{\link{cv_folds}()}.}
 
-\item{refit}{Logical indicator whether refitting subject to sparsity and
-aggregation constraints is done or not. The default is \code{TRUE}.}
+\item{refit}{A logical indicating whether to perform a refitting step
+subject to aggregation and sparsity constraints. The default is \code{TRUE}.}
 
 \item{\dots}{additional arguments to be passed down to
 \code{\link{taglasso}()}.}
