@@ -71,13 +71,15 @@ the nodes in the aggregation tree)
 \item{\code{D}} (a vector representing the diagonal parameter matrix)
 }
 It is recommended to use the accessor function \code{\link{get_precision}()}
-to extract the estimated precision matrix.}
+to extract the estimated precision matrix, and \code{\link{get_covariance}()}
+to extract its inverse.}
 \item{refit}{Similar to \code{fit}, but for the estimate of the precision
 matrix from the LA-ADMM algorithm in the refitting step (only returned if
 argument \code{refit = TRUE}). Note that the components \code{A} and
 \code{Gamma} correspond to a reduced aggregation tree.}
-\item{clusters}{An integer vector containing the cluster assignment of each
-variable.}
+\item{clusters}{An integer vector containing the cluster assignment
+of each variable.  It is recommended to use the accessor function
+\code{\link{get_clusters}()} to extract the cluster assignment.}
 \item{n_clusters}{An integer giving the number of clusters.}
 \item{inputs}{A list of (modified) inputs to the function, used internally.
 It consists of the following components:
@@ -139,7 +141,12 @@ Models. \emph{Journal of Machine Learning Research}, \bold{23}(243), 1--36.
 https://jmlr.org/papers/v23/21-0105.html
 }
 \seealso{
-\code{\link{cv_taglasso}()}
+\code{\link{taglasso_cv}()}
+
+\code{\link{sparsity_weights}()}
+
+\code{\link{get_precision}()}, \code{\link{get_covariance}()},
+\code{\link{get_clusters}()}
 }
 \author{
 Ines Wilms and Jacob Bien, modifications by Andreas Alfons

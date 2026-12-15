@@ -20,43 +20,85 @@ taglasso_cv(
 )
 }
 \arguments{
+\item{X}{A numeric (\eqn{n \times p}{n x p})-dimensional matrix of \eqn{n}
+observations on \eqn{p} variables.}
+
 \item{A}{A binary (\eqn{p \times |T|}{p x |T|})-dimensional matrix
 representing an a-priori known aggregation tree \eqn{T}.}
 
-\item{folds}{a list of indices giving the blocks of observations to be
-folded into training and test data during cross-validation, as returned by
-\code{\link{cv_folds}()}.}
+\item{tune_grid}{A data frame containing the candidate values of tuning
+parameters.  The column names must correspond to the names of the tuning
+parameters, most notably \code{lambda_cluster} and \code{lambda_sparsity}
+of function \code{\link{taglasso}()}. Additional tuning parameters are
+passed on to function \code{W_sparsity_fun()} for constructing weights of
+the sparsity penalty.  Partial string matching is used to match column names
+to tuning parameters.}
 
-\item{refit}{A logical indicating whether to perform a refitting step
-subject to aggregation and sparsity constraints. The default is \code{TRUE}.}
+\item{K}{An integer giving the number of blocks into which the observations
+should be split (the default is five).}
 
-\item{\dots}{additional arguments to be passed down to
+\item{folds}{A list of indices giving the blocks of observations to be
+folded into training and test data during cross-validation, as returned
+by \code{\link{cv_folds}()}.  If not \code{NULL}, this is preferred over
+\code{K}.}
+
+\item{cov_fun}{A function for computing an estimate of the covariance
+matrix.  It should expect the data matrix as its first argument.  The
+default is \code{\link[stats]{cov}()} for the sample covariance matrix.}
+
+\item{cov_args}{A list of additional arguments to be passed to
+\code{cov_fun()} for computing an estimate of the covariance matrix.}
+
+\item{W_sparsity_fun}{A function for obtaining a weight matrix for the
+sparsity penalty.  It should expect an estimate of the covariance matrix
+as its first argument.  The default is \code{\link{sparsity_weights}()}.}
+
+\item{W_sparsity_args}{Additional arguments to be passed to
+\code{W_sparsity_fun()}.  The defaults result in unit weights equal to 1
+for the offdiagonal elements, and weights equal to 0 for the diagonal
+elements in order to exclude them from the sparsity penalty.}
+
+\item{fit}{A logical indicating whether to select optimal tuning
+parameters for the estimator without the refitting step; see
+\code{\link{taglasso}()}.  The default is \code{FALSE}. At least one
+of \code{fit} and \code{refit} must be \code{TRUE}.}
+
+\item{refit}{A logical indicating whether to select optimal tuning
+parameters for the estimator including the refitting step; see
+\code{\link{taglasso}()}.  The default is \code{TRUE}.  At least one
+of \code{fit} and \code{refit} must be \code{TRUE}.}
+
+\item{\dots}{Additional arguments to be passed down to
 \code{\link{taglasso}()}.}
-
-\item{lambda_cluster}{a numeric vector of candidate values for the
-aggregation parameter.}
-
-\item{lambda_sparsity}{a numeric vector of candidate values for the
-sparsity parameter.}
 }
 \value{
-A list with the following components:
-\item{scores}{A data frame containing the values of the tuning parameters
-and the corresponding cross-validation scores.}
-\item{lambda_cluster_opt}{The optimal value of the aggregation parameter.}
-\item{lambda_sparsity_opt}{The optimal value of the sparsity parameter.}
-\item{score_opt}{The cross-validation score of the optimal combination of
-tuning parameters.}
+An object of class \code{"taglasso_cv"} with the following
+components:
+\item{fit}{A list with results for the estimator without the refitting step
+(only returned if argument \code{fit = TRUE}). It consists of the following
+components:
+\itemize{
+\item{\code{scores}} ()
+\item{\code{index_opt}} ()
+\item{\code{tune_opt}} ()
+\item{\code{final}} ()
+}
+It is recommended to use the accessor functions
+\code{\link{get_precision}()}, \code{\link{get_covariance}()}, and
+\code{\link{get_clusters}()} to extract the corresponding information
+on the final estimates.}
+\item{refit}{Similar to \code{fit}, but for the estimator including the
+refitting step (only returned if argument \code{refit = TRUE}).}
+\item{inputs}{A list of (modified) inputs to the function, used internally.
+It consists of the following components:}
 }
 \description{
-Perform cross-validation to tune the aggregation parameter
-\code{lambda_cluster} and the sparsity parameter \code{lambda_sparsity} of
-the tree-aggregated graphical lasso (tag-lasso) estimator of the precision
-matrix. The scoring metric is the negative log-likelihood (lower is better).
-}
-\note{
-The function interface and output structure are still experimental and
-may change in the next version.
+Perform cross-validation to select the tuning parameters of the
+tree-aggregated graphical lasso (tag-lasso) estimator of the precision
+matrix. Tuning parameters include the aggregation and sparsity parameters,
+but also additional parameters for weight matrix of the sparsity penalty.
+The scoring metric is the out-of-sample negative log-likelihood (lower is
+better).
 }
 \examples{
 # Generate data
@@ -97,6 +139,11 @@ https://jmlr.org/papers/v23/21-0105.html
 }
 \seealso{
 \code{\link{taglasso}()}
+
+\code{\link{sparsity_weights}()}
+
+\code{\link{get_precision}()}, \code{\link{get_covariance}()},
+\code{\link{get_clusters}()}
 }
 \author{
 Andreas Alfons

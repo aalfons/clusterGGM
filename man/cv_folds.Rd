@@ -7,9 +7,9 @@
 cv_folds(n, K = 5L)
 }
 \arguments{
-\item{n}{an integer giving the number of observations to be split.}
+\item{n}{An integer giving the number of observations to be split.}
 
-\item{K}{an integer giving the number of blocks into which the observations
+\item{K}{An integer giving the number of blocks into which the observations
 should be split (the default is five).}
 }
 \value{

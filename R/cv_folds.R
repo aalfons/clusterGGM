@@ -3,8 +3,8 @@
 #' Obtain indices for splitting observations into \eqn{K} blocks to be to be
 #' folded into training and test data during \eqn{K}-fold cross-validation.
 #'
-#' @param n  an integer giving the number of observations to be split.
-#' @param K  an integer giving the number of blocks into which the observations
+#' @param n  An integer giving the number of observations to be split.
+#' @param K  An integer giving the number of blocks into which the observations
 #' should be split (the default is five).
 #'
 #' @return A list of indices giving the blocks of observations to be folded
