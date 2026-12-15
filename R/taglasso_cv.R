@@ -124,7 +124,7 @@
 #' @param W_sparsity_fun  A function for obtaining a weight matrix for the
 #' sparsity penalty.  It should expect an estimate of the covariance matrix
 #' as its first argument.  The default is \code{\link{sparsity_weights}()}.
-#' @param W_sparsity_args  Additional arguments to be passed to
+#' @param W_sparsity_args  A list of additional arguments to be passed to
 #' \code{W_sparsity_fun()}.  The defaults result in unit weights equal to 1
 #' for the offdiagonal elements, and weights equal to 0 for the diagonal
 #' elements in order to exclude them from the sparsity penalty.
@@ -145,10 +145,14 @@
 #' (only returned if argument \code{fit = TRUE}). It consists of the following
 #' components:
 #' \itemize{
-#' \item{\code{scores}} ()
-#' \item{\code{index_opt}} ()
-#' \item{\code{tune_opt}} ()
-#' \item{\code{final}} ()
+#' \item{\code{scores}} (a vector containing the cross-validation scores for
+#' the different combination of tuning parameters)
+#' \item{\code{index_opt}} (an integer giving the index of the optimal
+#' combination of tuning parameters)
+#' \item{\code{tune_opt}} (a data frame with a single row containing the
+#' optimal combination of tuning parameters)
+#' \item{\code{final}} (an object of class \code{"\link{taglasso}"} containing
+#' the final estimate for the optimal combination of tuning parameters)
 #' }
 #' It is recommended to use the accessor functions
 #' \code{\link{get_precision}()}, \code{\link{get_covariance}()}, and
@@ -157,16 +161,28 @@
 #' \item{refit}{Similar to \code{fit}, but for the estimator including the
 #' refitting step (only returned if argument \code{refit = TRUE}).}
 #' \item{inputs}{A list of (modified) inputs to the function, used internally.
-#' It consists of the following components:}
-##
-## \item{scores}{A data frame containing the values of the tuning parameters
-## and the corresponding cross-validation scores.}
-## \item{lambda_cluster_opt}{The optimal value of the aggregation parameter.}
-## \item{lambda_sparsity_opt}{The optimal value of the sparsity parameter.}
-## \item{score_opt}{The cross-validation score of the optimal combination of
-## tuning parameters.}
+#' It consists of the following components:
+#' \itemize{
+#' \item{\code{tune_grid}} (the data frame containing the candidate values of
+#' tuning parameters)
+#' \item{\code{K}} (the number of blocks for cross-validation)
+#' \item{\code{folds}} (the list of indices giving the blocks of observations
+#' for cross-validation)
+#' \item{\code{cov_fun}} (the function for computing an estimate of the
+#' covariance matrix)
+#' \item{\code{cov_args}} (the list of additional arguments passed to
+#' \code{cov_fun()})
+#' \item{\code{W_sparsity_fun}} (the function for obtaining a weight matrix for
+#' the sparsity penalty)
+#' \item{\code{W_sparsity_args}} (the list of additional arguments passed to
+#' \code{W_sparsity_fun()})
+#' \item{\code{fit}} (whether optimal tuning parameters were selected for the
+#' estimator without the refitting step)
+#' \item{\code{fit}} (whether optimal tuning parameters were selected for the
+#' estimator including the refitting step)
+#' }}
 #'
-#' @author Andreas Alfons
+#' @author Andreas Alfons, Daniel J.W. Touw, and Ines Wilms
 #'
 #' @references
 #' I. Wilms and J. Bien (2022) Tree-based Node Aggregation in Sparse Graphical
