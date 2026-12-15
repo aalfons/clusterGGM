@@ -1,3 +1,40 @@
+# Get list of argument names of a function, except for the first argument
+# (if different from '...')
+.get_arg_names <- function(fun) {
+  arg_names <- names(formals(fun))
+  if (length(arg_names) > 0L && arg_names[1L] == "...") arg_names
+  else arg_names[-1]
+}
+
+# For a list of arguments to be supplied to a function, expand the argument
+# names and drop arguments that don't exist
+.expand_names <- function(args, fun, arg_names = NULL) {
+  if (length(args) == 0L) args <- list()
+  else {
+    # obtain argument names of the function
+    if (is.null(arg_names)) arg_names <- .get_arg_names(fun)
+    # determine whether to drop nonexistent arguments: don't drop if '...'
+    # occurs in the argument names
+    drop <- all(arg_names != "...")
+    # remove '...' for matching argument names
+    arg_names <- setdiff(arg_names, "...")
+    # use partial string matching to determine which arguments are provided
+    names_args <- names(args)
+    indices_args <- pmatch(names_args, arg_names, nomatch = 0L,
+                           duplicates.ok = FALSE)
+    # matches should be expanded
+    expand <- indices_args > 0L
+    names(args)[expand] <- arg_names[indices_args]
+    # drop nonexistent arguments if '...' doesn't occur in argument names
+    if (drop) {
+      if (any(!expand)) warning("dropping nonexistent arguments")
+      args <- args[expand]
+    }
+  }
+  # return list of arguments with expanded names
+  args
+}
+
 # Evaluate a function with some arguments passed directly and others as a list
 .evaluate_fun <- function(fun, ..., more_args = list()) {
   if (length(more_args) == 0) fun(...)
@@ -138,47 +175,46 @@ taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL,
   estimates <- c(if (fit) "fit", if (refit) "refit")
 
   # expand names of hyperparameters
-  names_tune_grid <- names(tune_grid)
   lambda_arg_names <- c("lambda_cluster", "lambda_sparsity")
-  cov_arg_names <- names(formals(cov_fun))[-1]
-  W_sparsity_arg_names <- names(formals(W_sparsity_fun))[-1]
-  tune_arg_names <- c(lambda_arg_names, cov_arg_names, W_sparsity_arg_names)
-  indices_tune_grid <- pmatch(names_tune_grid, tune_arg_names, nomatch = 0,
-                              duplicates.ok = FALSE)
-  names(tune_grid) <- tune_arg_names[indices_tune_grid]
-  # if no aggregation parameter is supplied, set it to zero
-  if (all(indices_tune_grid != 1)) tune_grid[[lambda_arg_names[1]]] <- 0
-  # if no sparsity parameter is supplied, set it to zero
-  if (all(indices_tune_grid != 2)) tune_grid[[lambda_arg_names[2]]] <- 0
-  # update names of hyperparameters
+  W_sparsity_arg_names <- .get_arg_names(W_sparsity_fun)
+  tune_arg_names <- c(lambda_arg_names, W_sparsity_arg_names)
+  tune_grid <- .expand_names(tune_grid, arg_names = tune_arg_names)
+  # extract names of hyperparameters
   names_tune_grid <- names(tune_grid)
-  # find names of hyperparameters for covariance estimator and sparsity weights
-  names_tune_cov <- intersect(names_tune_grid, cov_arg_names)
-  names_tune_W_sparsity <- intersect(names_tune_grid, W_sparsity_arg_names)
+  # if no aggregation parameter is supplied, find suitable defaults
+  if (!(lambda_arg_names[1] %in% names_tune_grid)) {
+    # TODO: we may want to do something different here
+    tune_grid[[lambda_arg_names[1]]] <- 0
+  }
+  # if no sparsity parameter is supplied, find suitable defaults
+  if (!(lambda_arg_names[2] %in% names_tune_grid)) {
+    # TODO: we may want to do something different here
+    tune_grid[[lambda_arg_names[2]]] <- 0
+  }
+  # find names of hyperparameters for sparsity weights
+  if ("..." %in% W_sparsity_arg_names) {
+    # we can't match all argument names, so we pass them on
+    names_tune_W_sparsity <- setdiff(names_tune_grid, lambda_arg_names)
+  } else {
+    # nonexistent argument names have been dropped from grid of hyperparameters
+    names_tune_W_sparsity <- intersect(names_tune_grid, W_sparsity_arg_names)
+  }
 
   # expand names of arguments for covariance estimator
-  if (length(cov_args) > 0) {
-    names_cov_args <- names(cov_args)
-    indices_cov_args <- pmatch(names_cov_args, cov_arg_names,
-                               nomatch = 0, duplicates.ok = FALSE)
-    names(cov_args) <- W_sparsity_arg_names[indices_cov_args]
-    # keep only arguments that actually exist and that are not hyperparameters
-    keep <- setdiff(intersect(names_cov_args, cov_arg_names),
-                    names_tune_cov)
-    cov_args <- if (length(keep) == 0) list() else cov_args[keep]
-  }
+  cov_args <- .expand_names(cov_args, fun = cov_fun)
 
-  # expand names of arguments for sparsity weights
-  if (length(W_sparsity_args) > 0) {
-    names_W_sparsity_args <- names(W_sparsity_args)
-    indices_W_sparsity_args <- pmatch(names_W_sparsity_args, W_sparsity_arg_names,
-                                      nomatch = 0, duplicates.ok = FALSE)
-    names(W_sparsity_args) <- W_sparsity_arg_names[indices_W_sparsity_args]
-    # keep only arguments that actually exist and that are not hyperparameters
-    keep <- setdiff(intersect(names_W_sparsity_args, W_sparsity_arg_names),
-                    names_tune_W_sparsity)
-    W_sparsity_args <- if (length(keep) == 0) list() else W_sparsity_args[keep]
-  }
+  # expand names of arguments for sparsity weights and keep only those that
+  # aren't hyperparameters
+  W_sparsity_args <- .expand_names(W_sparsity_args,
+                                   arg_names = W_sparsity_arg_names)
+  keep <- setdiff(names(W_sparsity_args), names_tune_W_sparsity)
+  W_sparsity_args <- if (length(keep) == 0) list() else W_sparsity_args[keep]
+
+  # print info for testing
+  print(tune_grid)
+  print(names_tune_W_sparsity)
+  print(cov_args)
+  print(W_sparsity_args)
 
   # compute weights for cross-validation folds to be used for weighted average
   fold_weights <- sapply(folds, length)
@@ -190,9 +226,6 @@ taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL,
     # extract aggregation and sparsity parameters
     lambda_cluster_i <- tune_grid[i, "lambda_cluster"]
     lambda_sparsity_i <- tune_grid[i, "lambda_sparsity"]
-    # add hyperparameters for covariance estimator to list of arguments
-    cov_args_i <- c(tune_grid[i, names_tune_cov, drop = FALSE],
-                    cov_args)
     # add hyperparameters for sparsity weights to list of arguments
     W_sparsity_args_i <- c(tune_grid[i, names_tune_W_sparsity, drop = FALSE],
                            W_sparsity_args)
@@ -203,7 +236,7 @@ taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL,
                        folds = folds,
                        fold_weights = fold_weights,
                        cov_fun = cov_fun,
-                       cov_args = cov_args_i,
+                       cov_args = cov_args,
                        W_sparsity_fun = W_sparsity_fun,
                        W_sparsity_args = W_sparsity_args_i,
                        estimates = estimates,
@@ -224,11 +257,8 @@ taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL,
   names(out) <- estimates
 
   # compute fit with optimal hyperparameters
+  S <- .evaluate_fun(cov_fun, X, more_args = cov_args)
   if (fit && refit && out$fit$index_opt == out$refit$index_opt) {
-    # add hyperparameters for covariance estimator to list of arguments
-    cov_args_opt <- c(out$fit$tune_opt[, names_tune_cov, drop = FALSE],
-                      cov_args)
-    S <- .evaluate_fun(cov_fun, X, more_args = cov_args_opt)
     # add hyperparameters for sparsity weights to list of arguments
     W_sparsity_args_opt <- c(out$fit$tune_opt[, names_tune_W_sparsity, drop = FALSE],
                              W_sparsity_args)
@@ -245,10 +275,6 @@ taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL,
   } else {
     # optimal hyperparameters are different for with and without refitting
     if (fit) {
-      # add hyperparameters for covariance estimator to list of arguments
-      cov_args_opt <- c(out$fit$tune_opt[, names_tune_cov, drop = FALSE],
-                        cov_args)
-      S <- .evaluate_fun(cov_fun, X, more_args = cov_args_opt)
       # add hyperparameters for sparsity weights to list of arguments
       W_sparsity_args_opt <- c(out$fit$tune_opt[, names_tune_W_sparsity, drop = FALSE],
                                W_sparsity_args)
@@ -263,10 +289,6 @@ taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL,
       )
     }
     if (refit) {
-      # add hyperparameters for covariance estimator to list of arguments
-      cov_args_opt <- c(out$refit$tune_opt[, names_tune_cov, drop = FALSE],
-                        cov_args)
-      S <- .evaluate_fun(cov_fun, X, more_args = cov_args_opt)
       # add hyperparameters for sparsity weights to list of arguments
       W_sparsity_args_opt <- c(out$refit$tune_opt[, names_tune_W_sparsity, drop = FALSE],
                                W_sparsity_args)
