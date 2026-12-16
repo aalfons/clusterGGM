@@ -1,3 +1,9 @@
+# compute negative log-likelihood (used as out-of-sample scoring metric)
+.neg_log_likelihood <- function(S, Theta) {
+  -log(det(Theta)) + sum(diag(S %*% Theta))
+}
+
+
 #' Create Cross-Validation Folds
 #'
 #' Obtain indices for splitting observations into \eqn{K} blocks to be to be
@@ -20,7 +26,7 @@
 #'
 #' @export
 
-# Function to set up folds for K-fold cross-validation
+# set up folds for K-fold cross-validation
 cv_folds <- function(n, K = 5L) {
     # permute observations
     indices <- sample.int(n)

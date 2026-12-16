@@ -7,8 +7,9 @@
 taglasso_cv(
   X,
   A,
-  tune_grid,
-  K = 5,
+  n_lambda = 10L,
+  tune_grid = NULL,
+  n_folds = 5L,
   folds = NULL,
   cov_fun = cov,
   cov_args = list(),
@@ -26,21 +27,30 @@ observations on \eqn{p} variables.}
 \item{A}{A binary (\eqn{p \times |T|}{p x |T|})-dimensional matrix
 representing an a-priori known aggregation tree \eqn{T}.}
 
+\item{n_lambda}{A positive integer giving the number of candidate values
+for the aggregation parameter \code{lambda_cluster} and the sparsity
+parameter \code{lambda_sparsity} of function \code{\link{taglasso}()}, if
+they are not specified via \code{tune_grid}.}
+
 \item{tune_grid}{A data frame containing the candidate values of tuning
 parameters.  The column names must correspond to the names of the tuning
-parameters, most notably \code{lambda_cluster} and \code{lambda_sparsity}
-of function \code{\link{taglasso}()}. Additional tuning parameters are
-passed on to function \code{W_sparsity_fun()} for constructing weights of
-the sparsity penalty.  Partial string matching is used to match column names
-to tuning parameters.}
+parameters, most notably the aggregation parameter \code{lambda_cluster}
+and the sparsity parameter \code{lambda_sparsity} of function
+\code{\link{taglasso}()}. Additional tuning parameters are passed on to
+function \code{W_sparsity_fun()} for constructing weights of the sparsity
+penalty.  Partial string matching is used to match column names to tuning
+parameters. If \code{lambda_cluster} and/or \code{lambda_sparsity} are not
+included, a default grid of \code{n_lambda} candidate values is generated
+via \code{\link{lambda_grid}()}, and the multivariate grid of tuning
+parameters is expanded accordingly.}
 
-\item{K}{An integer giving the number of blocks into which the observations
-should be split (the default is five).}
+\item{n_folds}{An integer giving the number of blocks into which the
+observations should be split (the default is five).}
 
 \item{folds}{A list of indices giving the blocks of observations to be
 folded into training and test data during cross-validation, as returned
 by \code{\link{cv_folds}()}.  If not \code{NULL}, this is preferred over
-\code{K}.}
+\code{n_folds}.}
 
 \item{cov_fun}{A function for computing an estimate of the covariance
 matrix.  It should expect the data matrix as its first argument.  The
@@ -96,9 +106,12 @@ refitting step (only returned if argument \code{refit = TRUE}).}
 \item{inputs}{A list of (modified) inputs to the function, used internally.
 It consists of the following components:
 \itemize{
+\item{\code{n_lambda}} (the number of candidate values for generating the
+default grid of the aggregation and/or sparsity parameter; \code{NA} if
+both were specified via \code{tune_grid})
 \item{\code{tune_grid}} (the data frame containing the candidate values of
 tuning parameters)
-\item{\code{K}} (the number of blocks for cross-validation)
+\item{\code{n_folds}} (the number of blocks for cross-validation)
 \item{\code{folds}} (the list of indices giving the blocks of observations
 for cross-validation)
 \item{\code{cov_fun}} (the function for computing an estimate of the
@@ -147,12 +160,12 @@ lambda_grid <- expand.grid(lambda_cluster = seq(0, 0.3, by = 0.1),
                            lambda_sparsity = seq(0, 0.3, by = 0.1))
 
 # Perform cross-validation
-fit_cv <- taglasso_cv(X, A, tune_grid = lambda_grid, K = 5,
+res_cv <- taglasso_cv(X, A, tune_grid = lambda_grid, n_folds = 5,
                       W_sparsity_args = list(adaptive = TRUE))
 
 # Extract precision matrix and cluster membership
-round(get_precision(fit_cv), digits = 3)
-get_clusters(fit_cv)
+round(get_precision(res_cv), digits = 3)
+get_clusters(res_cv)
 
 }
 \references{

@@ -9,6 +9,7 @@
 # For a list of arguments to be supplied to a function, expand the argument
 # names and drop arguments that don't exist
 .expand_names <- function(args, fun, arg_names = NULL) {
+  class_args <- class(args)
   if (length(args) == 0L) args <- list()
   else {
     # obtain argument names of the function
@@ -31,7 +32,9 @@
       args <- args[expand]
     }
   }
-  # return list of arguments with expanded names
+  # return list of arguments with expanded names while preserving class
+  # (here "list" or "data.frame")
+  class(args) <- class_args
   args
 }
 
@@ -98,24 +101,33 @@
 #' better).
 #'
 #' @inheritParams taglasso
-#' @inheritParams cv_folds
 #' @param X  A numeric (\eqn{n \times p}{n x p})-dimensional matrix of \eqn{n}
 #' observations on \eqn{p} variables.
 ## @param lambda_cluster  a numeric vector of candidate values for the
 ## aggregation parameter.
 ## @param lambda_sparsity a numeric vector of candidate values for the
 ## sparsity parameter.
+#' @param n_lambda  A positive integer giving the number of candidate values
+#' for the aggregation parameter \code{lambda_cluster} and the sparsity
+#' parameter \code{lambda_sparsity} of function \code{\link{taglasso}()}, if
+#' they are not specified via \code{tune_grid}.
 #' @param tune_grid  A data frame containing the candidate values of tuning
 #' parameters.  The column names must correspond to the names of the tuning
-#' parameters, most notably \code{lambda_cluster} and \code{lambda_sparsity}
-#' of function \code{\link{taglasso}()}. Additional tuning parameters are
-#' passed on to function \code{W_sparsity_fun()} for constructing weights of
-#' the sparsity penalty.  Partial string matching is used to match column names
-#' to tuning parameters.
+#' parameters, most notably the aggregation parameter \code{lambda_cluster}
+#' and the sparsity parameter \code{lambda_sparsity} of function
+#' \code{\link{taglasso}()}. Additional tuning parameters are passed on to
+#' function \code{W_sparsity_fun()} for constructing weights of the sparsity
+#' penalty.  Partial string matching is used to match column names to tuning
+#' parameters. If \code{lambda_cluster} and/or \code{lambda_sparsity} are not
+#' included, a default grid of \code{n_lambda} candidate values is generated
+#' via \code{\link{lambda_grid}()}, and the multivariate grid of tuning
+#' parameters is expanded accordingly.
+#' @param n_folds  An integer giving the number of blocks into which the
+#' observations should be split (the default is five).
 #' @param folds  A list of indices giving the blocks of observations to be
 #' folded into training and test data during cross-validation, as returned
 #' by \code{\link{cv_folds}()}.  If not \code{NULL}, this is preferred over
-#' \code{K}.
+#' \code{n_folds}.
 #' @param cov_fun  A function for computing an estimate of the covariance
 #' matrix.  It should expect the data matrix as its first argument.  The
 #' default is \code{\link[stats]{cov}()} for the sample covariance matrix.
@@ -163,9 +175,12 @@
 #' \item{inputs}{A list of (modified) inputs to the function, used internally.
 #' It consists of the following components:
 #' \itemize{
+#' \item{\code{n_lambda}} (the number of candidate values for generating the
+#' default grid of the aggregation and/or sparsity parameter; \code{NA} if
+#' both were specified via \code{tune_grid})
 #' \item{\code{tune_grid}} (the data frame containing the candidate values of
 #' tuning parameters)
-#' \item{\code{K}} (the number of blocks for cross-validation)
+#' \item{\code{n_folds}} (the number of blocks for cross-validation)
 #' \item{\code{folds}} (the list of indices giving the blocks of observations
 #' for cross-validation)
 #' \item{\code{cov_fun}} (the function for computing an estimate of the
@@ -221,17 +236,18 @@
 #'                            lambda_sparsity = seq(0, 0.3, by = 0.1))
 #'
 #' # Perform cross-validation
-#' fit_cv <- taglasso_cv(X, A, tune_grid = lambda_grid, K = 5,
+#' res_cv <- taglasso_cv(X, A, tune_grid = lambda_grid, n_folds = 5,
 #'                       W_sparsity_args = list(adaptive = TRUE))
 #'
 #' # Extract precision matrix and cluster membership
-#' round(get_precision(fit_cv), digits = 3)
-#' get_clusters(fit_cv)
+#' round(get_precision(res_cv), digits = 3)
+#' get_clusters(res_cv)
 #'
 #' @importFrom stats cov
 #' @export
 
-taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL,
+taglasso_cv <- function(X, A, n_lambda = 10L, tune_grid = NULL,
+                        n_folds = 5L, folds = NULL,
                         cov_fun = cov, cov_args = list(),
                         W_sparsity_fun = sparsity_weights,
                         W_sparsity_args = list(adaptive = FALSE),
@@ -239,8 +255,9 @@ taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL,
 
   # initializations
   n <- nrow(X)
-  if (is.null(folds)) folds <- cv_folds(n, K = K)
-  else K <- length(folds)
+  tune_grid <- as.data.frame(tune_grid)
+  if (is.null(folds)) folds <- cv_folds(n, K = n_folds)
+  else n_folds <- length(folds)
   fit <- isTRUE(fit)
   refit <- isTRUE(refit)
   if (!fit && !refit) stop("at least one of 'fit' and 'refit' must be TRUE")
@@ -253,16 +270,6 @@ taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL,
   tune_grid <- .expand_names(tune_grid, arg_names = tune_arg_names)
   # extract names of hyperparameters
   names_tune_grid <- names(tune_grid)
-  # if no aggregation parameter is supplied, find suitable defaults
-  if (!(lambda_arg_names[1] %in% names_tune_grid)) {
-    # TODO: we may want to do something different here
-    tune_grid[[lambda_arg_names[1]]] <- 0
-  }
-  # if no sparsity parameter is supplied, find suitable defaults
-  if (!(lambda_arg_names[2] %in% names_tune_grid)) {
-    # TODO: we may want to do something different here
-    tune_grid[[lambda_arg_names[2]]] <- 0
-  }
   # find names of hyperparameters for sparsity weights
   if ("..." %in% W_sparsity_arg_names) {
     # we can't match all argument names, so we pass them on
@@ -281,6 +288,61 @@ taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL,
                                    arg_names = W_sparsity_arg_names)
   keep <- setdiff(names(W_sparsity_args), names_tune_W_sparsity)
   W_sparsity_args <- if (length(keep) == 0) list() else W_sparsity_args[keep]
+
+  # compute estimate of covariance matrix
+  S <- .evaluate_fun(cov_fun, X, more_args = cov_args)
+
+  # check if aggregation and sparsity parameter are supplied
+  have_lambda_cluster <- lambda_arg_names[1] %in% names_tune_grid
+  have_lambda_sparsity <- lambda_arg_names[2] %in% names_tune_grid
+  # if either of them is not supplied, construct a grid of default values and
+  # expand the grid of supplied hyperparameters
+  if (!have_lambda_cluster || !have_lambda_sparsity) {
+    # construct grid of relative values for the aggregation and/or sparsity
+    # parameter (to be multiplied with a certain maximum value)
+    lambda_fraction <- lambda_grid(c(0, 1), n_values = n_lambda, factor = 2)
+    # if no aggregation parameter is supplied, construct suitable defaults
+    if (!have_lambda_cluster) {
+      lambda_cluster <- lambda_fraction * lambda_cluster_0(S, A = A,
+                                                           lambda_sparsity = 0,
+                                                           refit = FALSE, ...)
+    }
+    # if no sparsity parameter is supplied, construct suitable defaults
+    if (!have_lambda_sparsity) {
+      lambda_sparsity <- lambda_fraction * lambda_sparsity_0(S)
+    }
+    # create grid of aggregation and/or sparsity parameters
+    if (!have_lambda_cluster && !have_lambda_sparsity) {
+      default_lambda_grid <- expand.grid(lambda_cluster, lambda_sparsity)
+      names(default_lambda_grid) <- lambda_arg_names
+    } else if (!have_lambda_cluster) {
+      default_lambda_grid <- data.frame(lambda_cluster)
+      names(default_lambda_grid) <- lambda_arg_names[1]
+    } else if (!have_lambda_sparsity) {
+      default_lambda_grid <- data.frame(lambda_sparsity)
+      names(default_lambda_grid) <- lambda_arg_names[2]
+    }
+    # add to grid of additional tuning parameters, if any
+    d_tune_grid <- dim(tune_grid)
+    if (d_tune_grid[2] == 0) {
+      # no hyperparameters at all: in this case, we constructed a bivariate
+      # grid of aggregation and sparsity parameters above
+      tune_grid <- default_lambda_grid
+    } else {
+      # either one of the aggregation and sparsity parameters is supplied, or
+      # we have additional hyperparameters: split existing hyperparameters row
+      # by row and add default grid of aggregation and/or sparsity parameters
+      tune_grid <- lapply(seq_len(d_tune_grid[1]), function(i) {
+        cbind(default_lambda_grid, tune_grid[i, , drop = FALSE],
+              row.names = NULL)
+      })
+      tune_grid <- do.call(rbind, tune_grid)
+    }
+  } else {
+    # both aggregation and sparsity parameters are supplied, hence the argument
+    # 'n_lambda' is not used
+    n_lambda <- NA_integer_
+  }
 
   # compute weights for cross-validation folds to be used for weighted average
   fold_weights <- sapply(folds, length)
@@ -323,7 +385,6 @@ taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL,
   names(out) <- estimates
 
   # compute fit with optimal hyperparameters
-  S <- .evaluate_fun(cov_fun, X, more_args = cov_args)
   if (fit && refit && out$fit$index_opt == out$refit$index_opt) {
     # add hyperparameters for sparsity weights to list of arguments
     W_sparsity_args_opt <- c(out$fit$tune_opt[, names_tune_W_sparsity, drop = FALSE],
@@ -371,7 +432,8 @@ taglasso_cv <- function(X, A, tune_grid, K = 5, folds = NULL,
   }
 
   # Finalize and return object
-  out$inputs <- list(tune_grid = tune_grid, K = K, folds = folds,
+  out$inputs <- list(n_lambda = n_lambda, tune_grid = tune_grid,
+                     n_folds = n_folds, folds = folds,
                      cov_fun = cov_fun, cov_args = cov_args,
                      W_sparsity_fun = W_sparsity_fun,
                      W_sparsity_args = W_sparsity_args,

@@ -127,11 +127,11 @@
 #'
 #' # Estimate the precision matrix for fixed values of the
 #' # aggregation and sparsity parameters
-#' fit <- taglasso(S, A, lambda_cluster = 0.2, lambda_sparsity = 0.1)
+#' res <- taglasso(S, A, lambda_cluster = 0.2, lambda_sparsity = 0.1)
 #'
 #' # Extract precision matrix and cluster membership
-#' round(get_precision(fit), digits = 3)
-#' get_clusters(fit)
+#' round(get_precision(res), digits = 3)
+#' get_clusters(res)
 #'
 ## @importFrom stats cov
 #' @importFrom Rcpp evalCpp

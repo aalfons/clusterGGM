@@ -326,3 +326,8 @@ get_clusters.taglasso_cv <- function(object, estimate = NULL, ...) {
   # extract clusters
   object[[estimate]]$final$clusters
 }
+
+
+## Extract the Number of Clusters
+get_n_clusters <- function(object, ...) UseMethod("get_n_clusters")
+get_n_clusters.taglasso <- function(object, ...) object$n_clusters
